@@ -159,8 +159,7 @@ const char gSubMenu_TXP[][5] =
 {
 	"LOW",
 	"MID",
-	"HIGH",
-	"ULOW"
+	"HIGH"
 };
 
 const char gSubMenu_SFT_D[][4] =

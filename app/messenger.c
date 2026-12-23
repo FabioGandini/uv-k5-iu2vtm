@@ -76,6 +76,9 @@ uint8_t hasNewMessage = 0;
 
 uint8_t keyTickCounter = 0;
 
+// RSSI (dBm) of the last received packet, used for the PONG distance estimate
+static int16_t gMsgLastRxRssiDbm;
+
 // -----------------------------------------------------
 
 void MSG_FSKSendData() {
@@ -320,6 +323,7 @@ void MSG_StorePacket(const uint16_t interrupt_bits) {
 	}
 
 	if (rx_finished) {
+		gMsgLastRxRssiDbm = (int16_t)(BK4819_GetRSSI() / 2) - 160;
 		// turn off green LED
 		BK4819_ToggleGpioOut(BK4819_GPIO6_PIN2_GREEN, 0);
 		BK4819_FskClearFifo();
@@ -348,6 +352,29 @@ void MSG_Init() {
 }
 
 uint8_t gMsgPongCountdown_500ms;
+
+// rough distance estimate from the RSSI of the received PONG (same model and
+// constants as the K1/K10: -95 dBm at 1 km, 9 dB per doubling of distance)
+static void MSG_FormatDistance(char *dst, uint8_t dstSize, int16_t rssi_dbm) {
+	int32_t excess = -95 - rssi_dbm;
+	int32_t whole  = excess / 9;
+	int32_t frac   = excess - whole * 9;
+	if (frac < 0) { frac += 9; whole -= 1; }
+	int32_t m = 1000;
+	if (whole >= 0) {
+		if (whole > 8) whole = 8;
+		m <<= whole;
+	} else {
+		if (whole < -10) whole = -10;
+		m >>= (-whole);
+	}
+	m += m * frac / 9;
+	if (m > 99000) m = 99000;
+	if (m < 1000)
+		snprintf(dst, dstSize, "%dm", (int)m);
+	else
+		snprintf(dst, dstSize, "%d.%dkm", (int)(m / 1000), (int)((m % 1000) / 100));
+}
 
 // payload = our callsign (non-empty: the packet is not sent with an empty payload)
 static void MSG_FillCallsignPayload(void) {
@@ -401,8 +428,14 @@ void MSG_HandleReceive(){
 	#endif
 	} else if (dataPacket.data.header == PING_PACKET || dataPacket.data.header == PONG_PACKET) {
 		moveUP(rxMessage);
-		snprintf(rxMessage[3], PAYLOAD_LENGTH + 2, "%s %s",
-		         dataPacket.data.header == PING_PACKET ? "PING<" : "PONG<", dataPacket.data.payload);
+		if (dataPacket.data.header == PING_PACKET) {
+			snprintf(rxMessage[3], PAYLOAD_LENGTH + 2, "PING< %s", dataPacket.data.payload);
+		} else {
+			char ds[8];
+			MSG_FormatDistance(ds, sizeof(ds), gMsgLastRxRssiDbm);
+			snprintf(rxMessage[3], PAYLOAD_LENGTH + 2, "%s %s %d",
+			         dataPacket.data.payload, ds, gMsgLastRxRssiDbm);
+		}
 		if (dataPacket.data.header == PING_PACKET) {
 			// reply in a fixed slot taken from the trailing digits of our callsign
 			// (IU2VTM01, IU2VTM02...), 1 s apart so two radios never overlap
