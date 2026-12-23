@@ -253,6 +253,15 @@ static void processFKeyFunction(const KEY_Code_t Key, const bool beep)
 			break;
 
 		case KEY_8:
+#ifdef ENABLE_SPECTRUM
+			// same as UV-K1/K10: F+8 opens the spectrum, a long press of 8
+			// toggles the TX/RX reverse
+			if (beep) {
+				ACTION_RunSpectrum();
+				gRequestDisplayScreen = DISPLAY_MAIN;
+				break;
+			}
+#endif
 			gTxVfo->FrequencyReverse = gTxVfo->FrequencyReverse == false;
 			gRequestSaveChannel = 1;
 			break;
@@ -528,7 +537,13 @@ static void MAIN_Key_MENU(const bool bKeyPressed, const bool bKeyHeld)
 				gWasFKeyPressed = false;
 				gUpdateStatus   = true;
 
+#ifdef ENABLE_MESSENGER
+				// same as UV-K1/K10: a long press of MENU opens the messenger
+				hasNewMessage = 0;
+				gRequestDisplayScreen = DISPLAY_MSG;
+#else
 				ACTION_Handle(KEY_MENU, bKeyPressed, bKeyHeld);
+#endif
 			}
 		}
 

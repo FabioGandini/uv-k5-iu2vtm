@@ -640,6 +640,21 @@ void UI_DisplayMain(void)
 		// show the audio scramble symbol
 		if (gEeprom.VfoInfo[vfo_num].SCRAMBLING_TYPE > 0 && gSetting_ScrambleEnable)
 			UI_PrintStringSmall("SCR", LCD_WIDTH + 106, 0, line + 1);
+
+		// IU2VTM: highlight the VFO that is receiving: invert the channel
+		// name / frequency area (white on black), same as the UV-K1/K10.
+		// The area spans two framebuffer rows (big digits are 16 px tall).
+		if ((gCurrentFunction == FUNCTION_RECEIVE ||
+		     gCurrentFunction == FUNCTION_MONITOR ||
+		     gCurrentFunction == FUNCTION_INCOMING) &&
+		    gEeprom.RX_VFO == vfo_num && state == VFO_STATE_NORMAL)
+		{
+			for (unsigned int col = 32; col < LCD_WIDTH; col++)
+			{
+				gFrameBuffer[line][col]     ^= 0xFF;
+				gFrameBuffer[line + 1][col] ^= 0xFF;
+			}
+		}
 	}
 
 	if (center_line == CENTER_LINE_NONE)
