@@ -590,6 +590,9 @@ void MSG_ConfigureFSK(bool rx)
 		( 1u <<  7) |    // 1
 		(96u <<  0));    // 96
 
+	// AFSK 1.2K only, like the UV-K1/K10 (interoperability)
+	gEeprom.MESSENGER_CONFIG.data.modulation = MOD_AFSK_1200;
+
 	// Tone2 = FSK baudrate                       // kamilsss655 2024
 	switch(gEeprom.MESSENGER_CONFIG.data.modulation)
 	{

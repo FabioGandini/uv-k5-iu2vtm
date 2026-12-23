@@ -264,8 +264,10 @@ int MENU_GetLimits(uint8_t menu_id, int32_t *pMin, int32_t *pMax)
 
 #ifdef ENABLE_MESSENGER
 		case MENU_MSG_MODULATION:
-			*pMin = 0;
-			*pMax = ARRAY_SIZE(gSubMenu_MSG_MODULATION) - 1;
+			// AFSK 1.2K only, like the UV-K1/K10: the other modes do not
+			// interoperate with them
+			*pMin = MOD_AFSK_1200;
+			*pMax = MOD_AFSK_1200;
 			break;
 #endif
 
