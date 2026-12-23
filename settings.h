@@ -249,6 +249,7 @@ typedef struct {
 #endif
 #ifdef ENABLE_ENCRYPTION
 	char                  ENC_KEY[16];
+	char                  CALLSIGN[8];   // messenger callsign (PING/PONG), EEPROM 0x1D08
 #endif
 #ifdef ENABLE_MESSENGER
 	MessengerConfig       MESSENGER_CONFIG;

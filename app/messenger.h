@@ -45,6 +45,9 @@ extern char cMessage[PAYLOAD_LENGTH];
 extern char rxMessage[4][PAYLOAD_LENGTH + 2];
 extern uint8_t hasNewMessage;
 extern uint8_t keyTickCounter;
+extern uint8_t gMsgPongCountdown_500ms;
+void MSG_SendPing(void);
+void MSG_SendPong(void);
 
 typedef enum MsgStatus {
     READY,
@@ -56,6 +59,8 @@ typedef enum PacketType {
     MESSAGE_PACKET = 100u,
     ENCRYPTED_MESSAGE_PACKET,
     ACK_PACKET,
+    PING_PACKET,   // range-check probe (same values as UV-K1/K10)
+    PONG_PACKET,
     INVALID_PACKET
 } PacketType;
 

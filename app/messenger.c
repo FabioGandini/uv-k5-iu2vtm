@@ -214,7 +214,7 @@ void MSG_SendPacket() {
 		BK4819_ToggleGpioOut(BK4819_GPIO5_PIN1_RED, true);
 
 		// display sent message (before encryption)
-		if (dataPacket.data.header != ACK_PACKET) {
+		if (dataPacket.data.header < ACK_PACKET) {
 			moveUP(rxMessage);
 			sprintf(rxMessage[3], "> %s", dataPacket.data.payload);
 			memset(lastcMessage, 0, sizeof(lastcMessage));
@@ -347,6 +347,38 @@ void MSG_Init() {
 	#endif
 }
 
+uint8_t gMsgPongCountdown_500ms;
+
+// payload = our callsign (non-empty: the packet is not sent with an empty payload)
+static void MSG_FillCallsignPayload(void) {
+	uint8_t n = 0;
+	for (uint8_t i = 0; i < sizeof(gEeprom.CALLSIGN); i++) {
+		const char c = gEeprom.CALLSIGN[i];
+		if (c < 0x20 || c > 0x7E)
+			break;
+		dataPacket.data.payload[n++] = c;
+	}
+	if (n == 0)
+		dataPacket.data.payload[0] = '?';
+}
+
+void MSG_SendPing(void) {
+	MSG_ClearPacketBuffer();
+	dataPacket.data.header = PING_PACKET;
+	MSG_FillCallsignPayload();
+	moveUP(rxMessage);
+	strcpy(rxMessage[3], "PING >");
+	gUpdateDisplay = true;
+	MSG_SendPacket();
+}
+
+void MSG_SendPong(void) {
+	MSG_ClearPacketBuffer();
+	dataPacket.data.header = PONG_PACKET;
+	MSG_FillCallsignPayload();
+	MSG_SendPacket();
+}
+
 void MSG_SendAck() {
 	// in the future we might reply with received payload and then the sending radio
 	// could compare it and determine if the messegage was read correctly (kamilsss655)
@@ -367,6 +399,25 @@ void MSG_HandleReceive(){
 		gUpdateStatus = true;
 		gUpdateDisplay = true;
 	#endif
+	} else if (dataPacket.data.header == PING_PACKET || dataPacket.data.header == PONG_PACKET) {
+		moveUP(rxMessage);
+		snprintf(rxMessage[3], PAYLOAD_LENGTH + 2, "%s %s",
+		         dataPacket.data.header == PING_PACKET ? "PING<" : "PONG<", dataPacket.data.payload);
+		if (dataPacket.data.header == PING_PACKET) {
+			// reply in a fixed slot taken from the trailing digits of our callsign
+			// (IU2VTM01, IU2VTM02...), 1 s apart so two radios never overlap
+			uint8_t id = 0;
+			for (uint8_t i = 0; i < sizeof(gEeprom.CALLSIGN); i++) {
+				const char c = gEeprom.CALLSIGN[i];
+				id = (c >= '0' && c <= '9') ? (uint8_t)(id * 10 + (c - '0')) : 0;
+			}
+			gMsgPongCountdown_500ms = 2 + 2 * (id % 6);
+		}
+		if (gScreenToDisplay != DISPLAY_MSG)
+			hasNewMessage = 1;
+		gUpdateStatus = true;
+		gUpdateDisplay = true;
+		return;
 	} else {
 		moveUP(rxMessage);
 		if (dataPacket.data.header >= INVALID_PACKET) {
@@ -534,6 +585,9 @@ void  MSG_ProcessKeys(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld) {
 		{
 			case KEY_F:
 				MSG_Init();
+				break;
+			case KEY_UP:
+				MSG_SendPing();
 				break;
 			default:
 				AUDIO_PlayBeep(BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL);

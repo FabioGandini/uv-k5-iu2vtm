@@ -1297,6 +1297,11 @@ void APP_TimeSlice500ms(void)
 {
 	bool exit_menu = false;
 
+	#ifdef ENABLE_MESSENGER
+		if (gMsgPongCountdown_500ms > 0 && --gMsgPongCountdown_500ms == 0)
+			MSG_SendPong();
+	#endif
+
 	#ifdef ENABLE_MESSENGER_NOTIFICATION
 		if (gPlayMSGRing) {
 			gPlayMSGRingCount = 5;

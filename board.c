@@ -732,6 +732,10 @@ void BOARD_EEPROM_Init(void)
 			att->band = 0xf;
 		}
 	}
+	#ifdef ENABLE_MESSENGER
+		// 1D08..1D0F - messenger callsign (written by CHIRP)
+		EEPROM_ReadBuffer(0x1D08, gEeprom.CALLSIGN, sizeof(gEeprom.CALLSIGN));
+	#endif
 	#ifdef ENABLE_ENCRYPTION
 		// 0F30..0F3F - load encryption key
 		EEPROM_ReadBuffer(0x0F30, gEeprom.ENC_KEY, sizeof(gEeprom.ENC_KEY));
