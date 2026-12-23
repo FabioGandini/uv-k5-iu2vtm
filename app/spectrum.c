@@ -355,7 +355,36 @@ uint8_t GetScanStepFromStepFrequency(uint16_t stepFrequency)
 }
 #endif
 
+// Spectrum settings kept in the free EEPROM block 0x1D00 (8 bytes, byte 7 = 0xA5 when valid)
+#define SPECTRUM_SETTINGS_ADDR 0x1D00
+static bool LoadSettings(void) {
+  uint8_t d[8];
+  EEPROM_ReadBuffer(SPECTRUM_SETTINGS_ADDR, d, 8);
+  if (d[7] != 0xA5 || (d[0] >> 4) > S_STEP_100_0kHz)
+    return false;
+  settings.scanStepIndex = d[0] >> 4;
+  settings.stepsCount = (d[0] >> 2) & 3;
+  settings.listenBw = d[0] & 3;
+  settings.dbMax = (int)d[1] * 5 - 130;
+  return true;
+}
+
+static void SaveSettings(void) {
+  uint8_t d[8], o[8];
+  EEPROM_ReadBuffer(SPECTRUM_SETTINGS_ADDR, o, 8);
+  d[0] = (settings.scanStepIndex << 4) | (settings.stepsCount << 2) | (settings.listenBw & 3);
+  d[1] = (settings.dbMax + 130) / 5;
+  d[2] = d[3] = d[4] = d[5] = d[6] = 0;
+  d[7] = 0xA5;
+  for (uint8_t i = 0; i < 8; i++)
+    if (d[i] != o[i]) {
+      EEPROM_WriteBuffer(SPECTRUM_SETTINGS_ADDR, d, false);
+      break;
+    }
+}
+
 static void DeInitSpectrum() {
+  SaveSettings();
   SetF(initialFreq);
   RestoreRegisters();
   gVfoConfigureMode = VFO_CONFIGURE;
@@ -1632,6 +1661,7 @@ void APP_RunSpectrum() {
     BK4819_SetFilterBandwidth(settings.listenBw = BK4819_FILTER_BW_WIDE, false);
   #endif
 
+  if (mode != SCAN_RANGE_MODE) LoadSettings();
   AutoAdjustFreqChangeStep();
 
   RelaunchScan();
