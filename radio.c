@@ -481,7 +481,7 @@ void RADIO_ConfigureSquelchAndOutputPower(VFO_Info_t *pInfo)
 	
 	Band = FREQUENCY_GetBand(pInfo->pTX->Frequency);
 
-	EEPROM_ReadBuffer(0x1ED0 + (Band * 16) + (pInfo->OUTPUT_POWER * 3), Txp, 3);
+	EEPROM_ReadBuffer(0x1ED0 + (Band * 16) + ((pInfo->OUTPUT_POWER == OUTPUT_POWER_ULOW ? OUTPUT_POWER_LOW : pInfo->OUTPUT_POWER) * 3), Txp, 3);
 
 
 #ifdef ENABLE_REDUCE_LOW_POWER
@@ -816,6 +816,8 @@ void RADIO_SetTxParameters(void)
 	SYSTEM_DelayMs(5);
 
 	BK4819_SetupPowerAmplifier(gCurrentVfo->TXP_CalculatedSetting, gCurrentVfo->pTX->Frequency);
+	if (gCurrentVfo->OUTPUT_POWER == OUTPUT_POWER_ULOW)
+		BK4819_WriteRegister(BK4819_REG_36, 0x0080);   // PA bias 0, gain 0: lowest drive
 
 	SYSTEM_DelayMs(10);
 
