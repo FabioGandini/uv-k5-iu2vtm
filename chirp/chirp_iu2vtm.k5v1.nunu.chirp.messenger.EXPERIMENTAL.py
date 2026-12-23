@@ -1992,22 +1992,11 @@ class IU2VTMRadioK5(chirp_common.CloneModeRadio):
             has_game = self._memobj.BUILD_OPTIONS.ENABLE_FEAT_F4HWN_GAME
             has_vox = self._memobj.BUILD_OPTIONS.ENABLE_VOX
             
-            lst = KEYACTIONS_LIST.copy()
-            lst.remove("BACKLIGHT") # Only for key press on TX
-
-            if not has_alarm:
-                lst.remove("ALARM")
-            if not has_1750:
-                lst.remove("1750Hz TONE")
-            if not has_flashlight:
-                lst.remove("FLASHLIGHT")
-            if not has_fm_radio:
-                lst.remove("FM RADIO")
-            if not has_rescue_ops:
-                lst.remove("POWER HIGH")
-                lst.remove("REMOVE OFFSET")
-            if not has_vox:
-                lst.remove("MUTE")
+            # actions that are not in this firmware are not offered
+            # (the list index is the stored value, so they stay in
+            # KEYACTIONS_LIST and are only left out of the choices)
+            lst = [x for x in KEYACTIONS_LIST
+                   if x not in ("Voice detection (VOX)", "ALARM", "1750Hz TONE")]
 
             action_num = int(action_num)
             if action_num >= len(KEYACTIONS_LIST) or \
