@@ -238,9 +238,7 @@ void MSG_SendPacket() {
 					PAYLOAD_LENGTH,
 					dataPacket.data.payload,
 					&dataPacket.data.nonce,
-					gEncryptionKey,
-					256
-				);
+					gEncryptionKey);
 			}
 		#endif
 
@@ -465,8 +463,7 @@ void MSG_HandleReceive(){
 						PAYLOAD_LENGTH,
 						dataPacket.data.payload,
 						&dataPacket.data.nonce,
-						gEncryptionKey,
-						256);
+						gEncryptionKey);
 				}
 				snprintf(rxMessage[3], PAYLOAD_LENGTH + 2, "< %s", dataPacket.data.payload);
 			#else

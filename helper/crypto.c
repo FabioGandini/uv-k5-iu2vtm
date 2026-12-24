@@ -15,13 +15,13 @@
  */
 
 #include "crypto.h"
-#include "external/chacha/chacha.h"
+#include <string.h>
 #include "driver/bk4819.h"
 #include "driver/systick.h"
 
 bool     gRecalculateEncKey;
 
-u_int8_t gEncryptionKey[32];
+uint8_t gEncryptionKey[32];
 
 // salt used for hashing encryption key from eeprom used for sending packets
 // we never actually use the key stored in eeprom directly
@@ -39,26 +39,47 @@ static const uint8_t displaySalt[32] = {
 	0x65, 0xB9, 0x69, 0x22, 0xB3, 0x6F, 0xB4, 0x59, 0xC7, 0x90, 0x10, 0x70, 0xFA, 0x51, 0xA0, 0x19
 };
 
-// Used for both encryption and decryption
-void CRYPTO_Crypt(void *input, int input_len, void *output, void *nonce, const void *key, int key_len)
+// ChaCha20 (D. J. Bernstein), 256 bit key, 96 bit nonce, block counter 0.
+// Size optimised by IU2VTM: same output as the previous chacha-merged.c, so
+// it stays compatible with the messages of the UV-K1/K10.
+static inline uint32_t rotl(uint32_t v, unsigned int n)
 {
-	struct chacha_ctx ctx;
+	return (v << n) | (v >> (32 - n));
+}
 
-	unsigned char keystream[CHACHA_BLOCKLEN];
+// Used for both encryption and decryption, input_len <= 32
+void CRYPTO_Crypt(const void *input, int input_len, void *output, const void *nonce, const void *key)
+{
+	uint32_t in[16];
+	uint32_t x[16];
 
-	memset(&ctx, 0, sizeof(ctx));
-	chacha_keysetup(&ctx, key, key_len);
+	memcpy(in, "expand 32-byte k", 16);
+	memcpy(in + 4, key, 32);
+	in[12] = 0;
+	memcpy(in + 13, nonce, 12);
+	memcpy(x, in, sizeof(x));
 
-	// init keystream and generate key
-	memset(keystream, 0, sizeof(keystream));
-	chacha_ivsetup(&ctx, nonce, NULL);
-	chacha_encrypt_bytes(&ctx, keystream, keystream,sizeof(keystream));
+	for (unsigned int i = 0; i < 80; i++)
+	{	// 10 double rounds of 4 column + 4 diagonal quarter rounds
+		const unsigned int diag = (i >> 2) & 1;
+		uint32_t *a = x + (i & 3);
+		uint32_t *b = x +  4 + ((i + diag    ) & 3);
+		uint32_t *c = x +  8 + ((i + diag * 2) & 3);
+		uint32_t *d = x + 12 + ((i + diag * 3) & 3);
 
-	// crypt data, only works for input_len <= 32
-	for (uint8_t i = 0; i < input_len; i++) {
-		((unsigned char *)output)[i] =
-			((unsigned char *)input)[i] ^ keystream[32 + i];
+		for (unsigned int r = 16; r; r = (r == 16) ? 8 : 0)
+		{
+			*a += *b; *d = rotl(*d ^ *a, r);
+			*c += *d; *b = rotl(*b ^ *c, r / 2 + 4 - (r == 8));
+		}
 	}
+
+	for (unsigned int i = 8; i < 16; i++)
+		x[i] += in[i];
+
+	// the first 32 bytes of the key stream are not used
+	for (int i = 0; i < input_len; i++)
+		((uint8_t *)output)[i] = ((const uint8_t *)input)[i] ^ ((const uint8_t *)(x + 8))[i];
 }
 
 // Generate random byte
@@ -88,28 +109,19 @@ void CRYPTO_Random(void *output, int len)
 // input can be upto 255 bytes
 void CRYPTO_HashSalted(const void *input, void *output, const void *salt, int input_len, int salt_len)
 {
-	union eight_bytes hash;
+	// 64 bit FNV-1 of input + salt
+	uint64_t       hash = 0xcbf29ce484222325;
+	const uint8_t *p    = input;
 
-	// FNV offset basis
-	hash.u64 = 0xcbf29ce484222325;
-	// FNV prime
-	const uint64_t fnvPrime = 0x100000001b3;
+	for (int n = input_len + salt_len; n; n--, input_len--)
+	{
+		if (input_len == 0)
+			p = salt;
+		hash *= 0x100000001b3;
+		hash ^= *p++;
+	}
 
-	// hash input
-	for(int i=0; i<input_len; i++){
-		hash.u64 = hash.u64 * fnvPrime;
-		hash.u64 = hash.u64 ^ ((unsigned char *)input)[i];
-	}
-	// hash salt
-	for(int i=0; i<salt_len; i++){
-		hash.u64 = hash.u64 * fnvPrime;
-		hash.u64 = hash.u64 ^ ((unsigned char *)salt)[i];
-	}
-	// set output
-	for(int j=0; j<8; j++){
-		((uint8_t *)output)[j] = hash.b8[j];
-	}
-		
+	memcpy(output, &hash, 8);
 }
 
 // Generate short 8 ASCII chars hash which can be safely displayed

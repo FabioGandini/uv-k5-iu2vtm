@@ -45,11 +45,6 @@
 	#include "app/messenger.h"
 #endif
 
-void _putchar(char c)
-{
-	UART_Send((uint8_t *)&c, 1);
-}
-
 void Main(void)
 {
 	unsigned int i;

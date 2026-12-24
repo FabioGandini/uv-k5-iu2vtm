@@ -76,7 +76,8 @@ OBJS += init.o
 ifeq ($(ENABLE_OVERLAY),1)
 	OBJS += sram-overlay.o
 endif
-OBJS += external/printf/printf.o
+OBJS += helper/fmt.o
+OBJS += driver/rt.o
 
 # Drivers
 OBJS += driver/adc.o
@@ -163,7 +164,6 @@ ifeq ($(ENABLE_MESSENGER),1)
 	OBJS += ui/messenger.o
 endif
 ifeq ($(ENABLE_ENCRYPTION),1)
-	OBJS += external/chacha/chacha.o
 	OBJS += helper/crypto.o
 endif
 
