@@ -209,10 +209,10 @@ typedef struct {
 	char                  KILL_CODE[8];
 	char                  REVIVE_CODE[8];
 #endif
-	char                  DTMF_UP_CODE[16];
+	char                  DTMF_UP_CODE[17];
 
 
-	char                  DTMF_DOWN_CODE[16];
+	char                  DTMF_DOWN_CODE[17];
 
 
 #ifdef ENABLE_DTMF_CALLING
@@ -221,11 +221,12 @@ typedef struct {
 	uint8_t               DTMF_DECODE_RESPONSE;
 	uint8_t               DTMF_auto_reset_time;
 #endif	
-	uint16_t              DTMF_PRELOAD_TIME;
-	uint16_t              DTMF_FIRST_CODE_PERSIST_TIME;
-	uint16_t              DTMF_HASH_CODE_PERSIST_TIME;
-	uint16_t              DTMF_CODE_PERSIST_TIME;
-	uint16_t              DTMF_CODE_INTERVAL_TIME;
+	// DTMF times in units of 10 ms
+	uint8_t               DTMF_PRELOAD_TIME;
+	uint8_t               DTMF_FIRST_CODE_PERSIST_TIME;
+	uint8_t               DTMF_HASH_CODE_PERSIST_TIME;
+	uint8_t               DTMF_CODE_PERSIST_TIME;
+	uint8_t               DTMF_CODE_INTERVAL_TIME;
 	bool                  DTMF_SIDE_TONE;
 #ifdef ENABLE_DTMF_CALLING
 	bool                  PERMIT_REMOTE_KILL;
@@ -281,6 +282,7 @@ extern EEPROM_Config_t gEeprom;
 #define RX_OFFSET_MAX 15000000
 #define RX_OFFSET_ADDR 0x0E9C
 
+void SETTINGS_Load(void);
 void SETTINGS_SaveVfoIndices(void);
 void SETTINGS_SaveSettings(void);
 void SETTINGS_SaveChannelName(uint8_t channel, const char * name);
@@ -289,7 +291,4 @@ void SETTINGS_FetchChannelName(char *s, const int channel);
 void SETTINGS_SaveBatteryCalibration(const uint16_t * batteryCalibration);
 void SETTINGS_UpdateChannel(uint8_t channel, const VFO_Info_t *pVFO, bool keep);
 void SETTINGS_SetVfoFrequency(uint32_t frequency);
-#ifdef ENABLE_ENCRYPTION
-	void SETTINGS_SaveEncryptionKey();
-#endif
 #endif

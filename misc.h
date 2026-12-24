@@ -41,7 +41,11 @@
 
 #define IS_MR_CHANNEL(x)       ((x) <= MR_CHANNEL_LAST)
 #define IS_FREQ_CHANNEL(x)     ((x) >= FREQ_CHANNEL_FIRST && (x) <= FREQ_CHANNEL_LAST)
-#define IS_VALID_CHANNEL(x)    ((x) < LAST_CHANNEL)
+#ifdef ENABLE_NOAA
+	#define IS_VALID_CHANNEL(x) ((x) < LAST_CHANNEL)
+#else
+	#define IS_VALID_CHANNEL(x) ((x) <= FREQ_CHANNEL_LAST)
+#endif
 #define IS_NOAA_CHANNEL(x)     ((x) >= NOAA_CHANNEL_FIRST && (x) <= NOAA_CHANNEL_LAST)
 
 enum {

@@ -1074,10 +1074,10 @@ void RADIO_SendEndOfTransmission(bool playRoger)
 		BK4819_PlayDTMFString(
 				gEeprom.DTMF_DOWN_CODE,
 				0,
-				gEeprom.DTMF_FIRST_CODE_PERSIST_TIME,
-				gEeprom.DTMF_HASH_CODE_PERSIST_TIME,
-				gEeprom.DTMF_CODE_PERSIST_TIME,
-				gEeprom.DTMF_CODE_INTERVAL_TIME);
+				gEeprom.DTMF_FIRST_CODE_PERSIST_TIME * 10,
+				gEeprom.DTMF_HASH_CODE_PERSIST_TIME * 10,
+				gEeprom.DTMF_CODE_PERSIST_TIME * 10,
+				gEeprom.DTMF_CODE_INTERVAL_TIME * 10);
 		
 		AUDIO_AudioPathOff();
 		gEnableSpeaker = false;

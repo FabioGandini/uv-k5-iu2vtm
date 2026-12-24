@@ -32,8 +32,6 @@
 	#define ARRAY_SIZE(x) (sizeof(x) / sizeof(x[0]))
 #endif
 
-static const uint16_t FSK_RogerTable[7] = {0xF1A2, 0x7446, 0x61A4, 0x6544, 0x4E8A, 0xE044, 0xEA84};
-
 static const uint8_t DTMF_TONE1_GAIN = 65;
 static const uint8_t DTMF_TONE2_GAIN = 93;
 
@@ -53,73 +51,48 @@ void BK4819_Init(void)
 	GPIO_SetBit(&GPIOC->DATA, GPIOC_PIN_BK4819_SCL);
 	GPIO_SetBit(&GPIOC->DATA, GPIOC_PIN_BK4819_SDA);
 
-	BK4819_WriteRegister(BK4819_REG_00, 0x8000);
-	BK4819_WriteRegister(BK4819_REG_00, 0x0000);
-
-	BK4819_WriteRegister(BK4819_REG_37, 0x1D0F);
-	BK4819_WriteRegister(BK4819_REG_36, 0x0022);
-
-	BK4819_SetDefaultAmplifierSettings();
-
-	BK4819_WriteRegister(BK4819_REG_19, 0b0001000001000001);   // <15> MIC AGC  1 = disable  0 = enable
-
-	BK4819_WriteRegister(BK4819_REG_7D, 0xE940);
-
-	// REG_48 .. RX AF level
-	//
-	// <15:12> 11  ???  0 to 15
-	//
-	// <11:10> 0 AF Rx Gain-1
-	//         0 =   0dB
-	//         1 =  -6dB
-	//         2 = -12dB
-	//         3 = -18dB
-	//
-	// <9:4>   60 AF Rx Gain-2  -26dB ~ 5.5dB   0.5dB/step
-	//         63 = max
-	//          0 = mute
-	//
-	// <3:0>   15 AF DAC Gain (after Gain-1 and Gain-2) approx 2dB/step
-	//         15 = max
-	//          0 = min
-	//
-	BK4819_WriteRegister(BK4819_REG_48,	//  0xB3A8);     // 1011 00 111010 1000
-		(11u << 12) |     // ??? 0..15
-		( 0u << 10) |     // AF Rx Gain-1
-		(58u <<  4) |     // AF Rx Gain-2
-		( 8u <<  0));     // AF DAC Gain (after Gain-1 and Gain-2)
-
-#if 1
-	const uint8_t dtmf_coeffs[] = {111, 107, 103, 98, 80, 71, 58, 44, 65, 55, 37, 23, 228, 203, 181, 159};
-	for (unsigned int i = 0; i < ARRAY_SIZE(dtmf_coeffs); i++)
-		BK4819_WriteRegister(BK4819_REG_09, (i << 12) | dtmf_coeffs[i]);
-#else
-	// original code
-	BK4819_WriteRegister(BK4819_REG_09, 0x006F);  // 6F
-	BK4819_WriteRegister(BK4819_REG_09, 0x106B);  // 6B
-	BK4819_WriteRegister(BK4819_REG_09, 0x2067);  // 67
-	BK4819_WriteRegister(BK4819_REG_09, 0x3062);  // 62
-	BK4819_WriteRegister(BK4819_REG_09, 0x4050);  // 50
-	BK4819_WriteRegister(BK4819_REG_09, 0x5047);  // 47
-	BK4819_WriteRegister(BK4819_REG_09, 0x603A);  // 3A
-	BK4819_WriteRegister(BK4819_REG_09, 0x702C);  // 2C
-	BK4819_WriteRegister(BK4819_REG_09, 0x8041);  // 41
-	BK4819_WriteRegister(BK4819_REG_09, 0x9037);  // 37
-	BK4819_WriteRegister(BK4819_REG_09, 0xA025);  // 25
-	BK4819_WriteRegister(BK4819_REG_09, 0xB017);  // 17
-	BK4819_WriteRegister(BK4819_REG_09, 0xC0E4);  // E4
-	BK4819_WriteRegister(BK4819_REG_09, 0xD0CB);  // CB
-	BK4819_WriteRegister(BK4819_REG_09, 0xE0B5);  // B5
-	BK4819_WriteRegister(BK4819_REG_09, 0xF09F);  // 9F
-#endif
-
-	BK4819_WriteRegister(BK4819_REG_1F, 0x5454);
-	BK4819_WriteRegister(BK4819_REG_3E, 0xA037);
-
 	gBK4819_GpioOutState = 0x9000;
 
-	BK4819_WriteRegister(BK4819_REG_33, 0x9000);
-	BK4819_WriteRegister(BK4819_REG_3F, 0);
+	static const BK4819_RegValue_t init[] = {
+		{BK4819_REG_00, 0x8000},
+		{BK4819_REG_00, 0x0000},
+		{BK4819_REG_37, 0x1D0F},
+		{BK4819_REG_36, 0x0022},
+		{BK4819_REG_13, 0x03BE},              // default amplifier settings
+		{BK4819_REG_19, 0b0001000001000001},  // <15> MIC AGC  1 = disable  0 = enable
+		{BK4819_REG_7D, 0xE940},
+
+		// REG_48 .. RX AF level
+		//
+		// <15:12> 11  ???  0 to 15
+		//
+		// <11:10> 0 AF Rx Gain-1
+		//         0 =   0dB
+		//         1 =  -6dB
+		//         2 = -12dB
+		//         3 = -18dB
+		//
+		// <9:4>   60 AF Rx Gain-2  -26dB ~ 5.5dB   0.5dB/step
+		//         63 = max
+		//          0 = mute
+		//
+		// <3:0>   15 AF DAC Gain (after Gain-1 and Gain-2) approx 2dB/step
+		//         15 = max
+		//          0 = min
+		{BK4819_REG_48, (11u << 12) | (0u << 10) | (58u << 4) | (8u << 0)},
+
+		// DTMF coefficients
+		{BK4819_REG_09, 0x006F}, {BK4819_REG_09, 0x106B}, {BK4819_REG_09, 0x2067}, {BK4819_REG_09, 0x3062},
+		{BK4819_REG_09, 0x4050}, {BK4819_REG_09, 0x5047}, {BK4819_REG_09, 0x603A}, {BK4819_REG_09, 0x702C},
+		{BK4819_REG_09, 0x8041}, {BK4819_REG_09, 0x9037}, {BK4819_REG_09, 0xA025}, {BK4819_REG_09, 0xB017},
+		{BK4819_REG_09, 0xC0E4}, {BK4819_REG_09, 0xD0CB}, {BK4819_REG_09, 0xE0B5}, {BK4819_REG_09, 0xF09F},
+
+		{BK4819_REG_1F, 0x5454},
+		{BK4819_REG_3E, 0xA037},
+		{BK4819_REG_33, 0x9000},
+		{BK4819_REG_3F, 0},
+	};
+	BK4819_WriteTable(init, ARRAY_SIZE(init));
 }
 
 static uint16_t BK4819_ReadU16(void)
@@ -199,50 +172,38 @@ void BK4819_WriteTable(const BK4819_RegValue_t *p, unsigned int n)
 		BK4819_WriteRegister(p->reg, p->val);
 }
 
-void BK4819_WriteU8(uint8_t Data)
-{
-	unsigned int i;
-
+static void WriteBits(uint32_t Data, unsigned int n)
+{	// MSB first
 	GPIO_ClearBit(&GPIOC->DATA, GPIOC_PIN_BK4819_SCL);
-	for (i = 0; i < 8; i++)
+	while (n--)
 	{
-		if ((Data & 0x80) == 0)
-			GPIO_ClearBit(&GPIOC->DATA, GPIOC_PIN_BK4819_SDA);
-		else
+		if ((Data >> n) & 1u)
 			GPIO_SetBit(&GPIOC->DATA, GPIOC_PIN_BK4819_SDA);
+		else
+			GPIO_ClearBit(&GPIOC->DATA, GPIOC_PIN_BK4819_SDA);
 
 		SYSTICK_DelayUs(1);
 		GPIO_SetBit(&GPIOC->DATA, GPIOC_PIN_BK4819_SCL);
 		SYSTICK_DelayUs(1);
-
-		Data <<= 1;
-
 		GPIO_ClearBit(&GPIOC->DATA, GPIOC_PIN_BK4819_SCL);
 		SYSTICK_DelayUs(1);
 	}
 }
 
+void BK4819_WriteU8(uint8_t Data)
+{
+	WriteBits(Data, 8);
+}
+
 void BK4819_WriteU16(uint16_t Data)
 {
-	unsigned int i;
+	WriteBits(Data, 16);
+}
 
-	GPIO_ClearBit(&GPIOC->DATA, GPIOC_PIN_BK4819_SCL);
-	for (i = 0; i < 16; i++)
-	{
-		if ((Data & 0x8000) == 0)
-			GPIO_ClearBit(&GPIOC->DATA, GPIOC_PIN_BK4819_SDA);
-		else
-			GPIO_SetBit(&GPIOC->DATA, GPIOC_PIN_BK4819_SDA);
-
-		SYSTICK_DelayUs(1);
-		GPIO_SetBit(&GPIOC->DATA, GPIOC_PIN_BK4819_SCL);
-
-		Data <<= 1;
-
-		SYSTICK_DelayUs(1);
-		GPIO_ClearBit(&GPIOC->DATA, GPIOC_PIN_BK4819_SCL);
-		SYSTICK_DelayUs(1);
-	}
+// read-modify-write of a register
+static void ClearSet(BK4819_REGISTER_t Register, uint16_t clear, uint16_t set)
+{
+	BK4819_WriteRegister(Register, (BK4819_ReadRegister(Register) & ~clear) | set);
 }
 
 void BK4819_SetAGC(bool enable)
@@ -274,88 +235,28 @@ void BK4819_SetAGC(bool enable)
 
 void BK4819_InitAGC(const uint8_t agcType, ModulationMode_t modulation)
 {
-	// REG_10, REG_11, REG_12 REG_13, REG_14
+	// REG_10, REG_11, REG_12 REG_13, REG_14 .. Rx AGC Gain Table[]. (Index Max->Min is 3,2,1,0,-1)
 	//
-	// Rx AGC Gain Table[]. (Index Max->Min is 3,2,1,0,-1)
+	// <9:8> LNA Gain Short, <7:5> LNA Gain, <4:3> MIXER Gain, <2:0> PGA Gain
 	//
-	// <15:10> ???
-	//
-	// <9:8>   LNA Gain Short 
-	//         3 =   0dB  <<<		1o11				read from spectrum			reference manual
-	//         2 = 					-24dB  				-19     					 -11
-	//         1 = 					-30dB  				-24     					 -16
-	//         0 = 					-33dB  				-28     					 -19
-	//
-	// <7:5>   LNA Gain
-	//         7 =   0dB
-	//         6 =  -2dB
-	//         5 =  -4dB
-	//         4 =  -6dB
-	//         3 =  -9dB
-	//         2 = -14dB <<<
-	//         1 = -19dB
-	//         0 = -24dB
-	//
-	// <4:3>   MIXER Gain
-	//         3 =   0dB <<<
-	//         2 =  -3dB
-	//         1 =  -6dB
-	//         0 =  -8dB
-	//
-	// <2:0>   PGA Gain
-	//         7 =   0dB
-	//         6 =  -3dB <<<
-	//         5 =  -6dB
-	//         4 =  -9dB
-	//         3 = -15dB
-	//         2 = -21dB
-	//         1 = -27dB
-	//         0 = -33dB
-	//
+	// REG_49 .. <15:14> 0, <13:7> high threshold, <6:0> low threshold
 
-	if(modulation==MODULATION_AM)
-	{
-		//AM modulation
-		switch(agcType)
-		{	
-			case RX_AGC_SLOW:
-				BK4819_WriteRegister(BK4819_REG_49, (0 << 14) | (50 << 7) | (15 << 0));
-				break;
-			case RX_AGC_FAST:
-				BK4819_WriteRegister(BK4819_REG_49, (0 << 14) | (50 << 7) | (25 << 0));
-				break;
-			default:
-				return;
-		}
-	}
-	else
-	{
-		//FM, USB modulation
-		switch(agcType)
-		{	
-			case RX_AGC_SLOW:
-				BK4819_WriteRegister(BK4819_REG_49, (0 << 14) | (84 << 7) | (56 << 0));
-				break;
-			case RX_AGC_FAST:
-				BK4819_WriteRegister(BK4819_REG_49, (0 << 14) | (84 << 7) | (66 << 0));
-				break;
-			default:
-				return;
-		}
-	}
+	if (agcType != RX_AGC_SLOW && agcType != RX_AGC_FAST)
+		return;
+
+	uint16_t thresholds = (modulation == MODULATION_AM) ? (50 << 7) | 15 : (84 << 7) | 56;
+	if (agcType == RX_AGC_FAST)
+		thresholds += 10;
+	BK4819_WriteRegister(BK4819_REG_49, thresholds);
+
 	// switched values to ones from 1o11 am_fix:
-	BK4819_WriteRegister(BK4819_REG_12, 0x0393);  // 0x037B / 000000 11 011 11 011 / -24dB
-	BK4819_WriteRegister(BK4819_REG_11, 0x01B5);  // 0x027B / 000000 10 011 11 011 / -43dB
-	BK4819_WriteRegister(BK4819_REG_10, 0x0145);  // 0x007A / 000000 00 011 11 010 / -58dB
-	BK4819_WriteRegister(BK4819_REG_14, 0x0019);  // 0x0019 / 000000 00 000 11 001 / -84dB
-	//30, 10 - doesn't overload but sound low
-	//50, 10 - best so far
-	//50, 15, - SOFT - signal doesn't fall too low - works best for now
-	//45, 25 - AGRESSIVE - lower histeresis, but volume jumps heavily, not good for music, might be good for aviation
-	//1 << 14 - way better, seems to open squelch and match squelch as opposed to 0
-	// what is this for? turned off, seems like rssi is increased?
-	// BK4819_WriteRegister(BK4819_REG_7B, 0x8420); 
-
+	static const BK4819_RegValue_t gains[] = {
+		{BK4819_REG_12, 0x0393},  // 0x037B / 000000 11 011 11 011 / -24dB
+		{BK4819_REG_11, 0x01B5},  // 0x027B / 000000 10 011 11 011 / -43dB
+		{BK4819_REG_10, 0x0145},  // 0x007A / 000000 00 011 11 010 / -58dB
+		{BK4819_REG_14, 0x0019},  // 0x0019 / 000000 00 000 11 001 / -84dB
+	};
+	BK4819_WriteTable(gains, ARRAY_SIZE(gains));
 }
 
 
@@ -725,10 +626,9 @@ void BK4819_SetAF(BK4819_AF_Type_t AF)
 	BK4819_WriteRegister(BK4819_REG_47, (6u << 12) | (AF << 8) | (1u << 6));
 }
 
-void BK4819_SetRegValue(RegisterSpec s, uint16_t v) {
-  uint16_t reg = BK4819_ReadRegister(s.num);
-  reg &= ~(s.mask << s.offset);
-  BK4819_WriteRegister(s.num, reg | (v << s.offset));
+void BK4819_SetRegValue(RegisterSpec s, uint16_t v)
+{
+	ClearSet(s.num, s.mask << s.offset, v << s.offset);
 }
 
 void BK4819_RX_TurnOn(void)
@@ -767,36 +667,19 @@ void BK4819_RX_TurnOn(void)
 }
 
 void BK4819_PickRXFilterPathBasedOnFrequency(uint32_t Frequency)
-{
-	if (Frequency < 28000000)
-	{	// VHF
-		BK4819_ToggleGpioOut(BK4819_GPIO4_PIN32_VHF_LNA, true);
-		BK4819_ToggleGpioOut(BK4819_GPIO3_PIN31_UHF_LNA, false);
-	}
-	else
-	if (Frequency == 0xFFFFFFFF)
-	{	// OFF
-		BK4819_ToggleGpioOut(BK4819_GPIO4_PIN32_VHF_LNA, false);
-		BK4819_ToggleGpioOut(BK4819_GPIO3_PIN31_UHF_LNA, false);
-	}
-	else
-	{	// UHF
-		BK4819_ToggleGpioOut(BK4819_GPIO4_PIN32_VHF_LNA, false);
-		BK4819_ToggleGpioOut(BK4819_GPIO3_PIN31_UHF_LNA, true);
-	}
+{	// 0xFFFFFFFF = both off
+	BK4819_ToggleGpioOut(BK4819_GPIO4_PIN32_VHF_LNA, Frequency < 28000000);
+	BK4819_ToggleGpioOut(BK4819_GPIO3_PIN31_UHF_LNA, Frequency >= 28000000 && Frequency != 0xFFFFFFFF);
 }
 
 void BK4819_DisableScramble(void)
 {
-	const uint16_t Value = BK4819_ReadRegister(BK4819_REG_31);
-	BK4819_WriteRegister(BK4819_REG_31, Value & ~(1u << 1));
+	ClearSet(BK4819_REG_31, 1u << 1, 0);
 }
 
 void BK4819_EnableScramble(uint8_t Type)
 {
-	const uint16_t Value = BK4819_ReadRegister(BK4819_REG_31);
-	BK4819_WriteRegister(BK4819_REG_31, Value | (1u << 1));
-
+	ClearSet(BK4819_REG_31, 0, 1u << 1);
 	BK4819_WriteRegister(BK4819_REG_71, 0x68DC + (Type * 1032));   // 0110 1000 1101 1100
 }
 
@@ -868,8 +751,7 @@ void BK4819_SetCompander(const unsigned int mode)
 
 void BK4819_DisableVox(void)
 {
-	const uint16_t Value = BK4819_ReadRegister(BK4819_REG_31);
-	BK4819_WriteRegister(BK4819_REG_31, Value & 0xFFFB);
+	ClearSet(BK4819_REG_31, 1u << 2, 0);
 }
 
 void BK4819_DisableDTMF(void)
@@ -1021,19 +903,19 @@ void BK4819_ResetFSK(void)
 	BK4819_Idle();
 }
 
-void BK4819_FskClearFifo(void){
-	const uint16_t fsk_reg59 = BK4819_ReadRegister(BK4819_REG_59);
-	BK4819_WriteRegister(BK4819_REG_59, (1u << 15) | (1u << 14) | fsk_reg59);
+void BK4819_FskClearFifo(void)
+{
+	ClearSet(BK4819_REG_59, 0, (1u << 15) | (1u << 14));
 }
 
-void BK4819_FskEnableRx(void){
-	const uint16_t fsk_reg59 = BK4819_ReadRegister(BK4819_REG_59);
-	BK4819_WriteRegister(BK4819_REG_59, (1u << 12) | fsk_reg59);
+void BK4819_FskEnableRx(void)
+{
+	ClearSet(BK4819_REG_59, 0, 1u << 12);
 }
 
-void BK4819_FskEnableTx(void){
-	const uint16_t fsk_reg59 = BK4819_ReadRegister(BK4819_REG_59);
-	BK4819_WriteRegister(BK4819_REG_59, (1u << 11) | fsk_reg59);
+void BK4819_FskEnableTx(void)
+{
+	ClearSet(BK4819_REG_59, 0, 1u << 11);
 }
 
 void BK4819_Idle(void)
@@ -1044,42 +926,7 @@ void BK4819_Idle(void)
 void BK4819_ExitBypass(void)
 {
 	BK4819_SetAF(BK4819_AF_MUTE);
-
-	// REG_7E
-	//
-	// <15>    0 AGC fix mode
-	//         1 = fix
-	//         0 = auto
-	//
-	// <14:12> 3 AGC fix index
-	//         3 ( 3) = max
-	//         2 ( 2)
-	//         1 ( 1)
-	//         0 ( 0)
-	//         7 (-1)
-	//         6 (-2)
-	//         5 (-3)
-	//         4 (-4) = min
-	//
-	// <11:6>  0 ???
-	//
-	// <5:3>   5 DC filter band width for Tx (MIC In)
-	//         0 ~ 7
-	//         0 = bypass DC filter
-	//
-	// <2:0>   6 DC filter band width for Rx (I.F In)
-	//         0 ~ 7
-	//         0 = bypass DC filter
-	//
-
-	uint16_t regVal = BK4819_ReadRegister(BK4819_REG_7E);
-
-	// 0x302E / 0 011 000000 101 110
-	BK4819_WriteRegister(BK4819_REG_7E, (regVal & ~(0b111 << 3)) 
-
-		| (5u <<  3)       // 5  DC Filter band width for Tx (MIC In)
-
-	);
+	ClearSet(BK4819_REG_7E, 0b111 << 3, 5u << 3);  // DC filter band width for Tx (MIC In)
 }
 
 void BK4819_PrepareTransmit(bool muteMic)
@@ -1096,16 +943,18 @@ void BK4819_PrepareTransmit(bool muteMic)
 
 void BK4819_MuteMic(void)
 {
-	const uint16_t reg30 = BK4819_ReadRegister(BK4819_REG_30);
-	BK4819_WriteRegister(BK4819_REG_30, reg30 & ~(1u << 2));
+	ClearSet(BK4819_REG_30, 1u << 2, 0);
 }
 
 void BK4819_TxOn_Beep(void)
 {
-	BK4819_WriteRegister(BK4819_REG_37, 0x1D0F);
-	BK4819_WriteRegister(BK4819_REG_52, 0x028F);
-	BK4819_WriteRegister(BK4819_REG_30, 0x0000);
-	BK4819_WriteRegister(BK4819_REG_30, 0xC1FE);
+	static const BK4819_RegValue_t regs[] = {
+		{BK4819_REG_37, 0x1D0F},
+		{BK4819_REG_52, 0x028F},
+		{BK4819_REG_30, 0x0000},
+		{BK4819_REG_30, 0xC1FE},
+	};
+	BK4819_WriteTable(regs, ARRAY_SIZE(regs));
 }
 
 void BK4819_ExitSubAu(void)
@@ -1200,35 +1049,27 @@ void BK4819_EnableTXLink(void)
 		BK4819_REG_30_DISABLE_RX_DSP);
 }
 
+int DTMF_GetCode(char c)
+{	// position on the keypad (row * 4 + column), -1 if it isn't a DTMF character
+	static const char keys[16] __attribute__((nonstring)) = "123A456B789C*0#D";
+	for (int i = 0; i < 16; i++)
+		if (keys[i] == c)
+			return i;
+	return -1;
+}
+
 void BK4819_PlayDTMF(char Code)
 {
-	uint16_t tone1 = 0;
-	uint16_t tone2 = 0;
+	// (Hz * 103244 + 5000) / 10000 of 697, 770, 852, 941 and 1209, 1336, 1477, 1633 Hz
+	static const uint16_t row[4]    = {7196, 7950, 8796, 9715};
+	static const uint16_t column[4] = {12482, 13793, 15249, 16860};
+	const int i = DTMF_GetCode(Code);
 
-	switch (Code)
-	{
-		case '0': tone1 = 941; tone2 = 1336; break;
-		case '1': tone1 = 697; tone2 = 1209; break;
-		case '2': tone1 = 697; tone2 = 1336; break;
-		case '3': tone1 = 697; tone2 = 1477; break;
-		case '4': tone1 = 770; tone2 = 1209; break;
-		case '5': tone1 = 770; tone2 = 1336; break;
-		case '6': tone1 = 770; tone2 = 1477; break;
-		case '7': tone1 = 852; tone2 = 1209; break;
-		case '8': tone1 = 852; tone2 = 1336; break;
-		case '9': tone1 = 852; tone2 = 1477; break;
-		case 'A': tone1 = 697; tone2 = 1633; break;
-		case 'B': tone1 = 770; tone2 = 1633; break;
-		case 'C': tone1 = 852; tone2 = 1633; break;
-		case 'D': tone1 = 941; tone2 = 1633; break;
-		case '*': tone1 = 941; tone2 = 1209; break;
-		case '#': tone1 = 941; tone2 = 1477; break;
-	}
+	if (i < 0)
+		return;
 
-	if (tone1 > 0)
-		BK4819_WriteRegister(BK4819_REG_71, (((uint32_t)tone1 * 103244) + 5000) / 10000);   // with rounding
-	if (tone2 > 0)
-		BK4819_WriteRegister(BK4819_REG_72, (((uint32_t)tone2 * 103244) + 5000) / 10000);   // with rounding
+	BK4819_WriteRegister(BK4819_REG_71, row[i >> 2]);
+	BK4819_WriteRegister(BK4819_REG_72, column[i & 3]);
 }
 
 void BK4819_PlayDTMFString(const char *pString, bool bDelayFirst, uint16_t FirstCodePersistTime, uint16_t HashCodePersistTime, uint16_t CodePersistTime, uint16_t CodeInternalTime)
@@ -1301,9 +1142,9 @@ void BK4819_GenTail(uint8_t Tail)
 	//
 	// <14:13> 0 CTCSS tail mode selection (only valid when REG_52 <15> = 1)
 	//         00 = for 134.4Hz CTCSS Tail when CDCSS mode
-	//         01 = CTCSS0 120° phase shift
-	//         10 = CTCSS0 180° phase shift
-	//         11 = CTCSS0 240° phase shift
+	//         01 = CTCSS0 120 degree phase shift
+	//         10 = CTCSS0 180 degree phase shift
+	//         11 = CTCSS0 240 degree phase shift
 	//
 	// <12>    0 CTCSSDetectionThreshold Mode
 	//         1 = ~0.1%
@@ -1312,43 +1153,8 @@ void BK4819_GenTail(uint8_t Tail)
 	// <11:6>  0x0A CTCSS found detect threshold
 	//
 	// <5:0>   0x0F CTCSS lost  detect threshold
-
-	// REG_07 <15:0>
 	//
-	// When <13> = 0 for CTC1
-	// <12:0> = CTC1 frequency control word =
-	//                          freq(Hz) * 20.64888 for XTAL 13M/26M or
-	//                          freq(Hz) * 20.97152 for XTAL 12.8M/19.2M/25.6M/38.4M
-	//
-	// When <13> = 1 for CTC2 (Tail 55Hz Rx detection)
-	// <12:0> = CTC2 (should below 100Hz) frequency control word =
-	//                          25391 / freq(Hz) for XTAL 13M/26M or
-	//                          25000 / freq(Hz) for XTAL 12.8M/19.2M/25.6M/38.4M
-	//
-	// When <13> = 2 for CDCSS 134.4Hz
-	// <12:0> = CDCSS baud rate frequency (134.4Hz) control word =
-	//                          freq(Hz) * 20.64888 for XTAL 13M/26M or
-	//                          freq(Hz)*20.97152 for XTAL 12.8M/19.2M/25.6M/38.4M
-	
-	switch (Tail)
-	{
-		case 0: // 134.4Hz CTCSS Tail
-			BK4819_WriteRegister(BK4819_REG_52, 0x828F);   // 1 00 0 001010 001111
-			break;
-		case 1: // 120° phase shift
-			BK4819_WriteRegister(BK4819_REG_52, 0xA28F);   // 1 01 0 001010 001111
-			break;
-		case 2: // 180° phase shift
-			BK4819_WriteRegister(BK4819_REG_52, 0xC28F);   // 1 10 0 001010 001111
-			break;
-		case 3: // 240° phase shift
-			BK4819_WriteRegister(BK4819_REG_52, 0xE28F);   // 1 11 0 001010 001111
-			break;
-		case 4: // SQL_TONE freq
-			BK4819_SetCTCSSFrequency(CTCSS_Options[gEeprom.SQL_TONE]);
-			BK4819_SetTailDetection(CTCSS_Options[gEeprom.SQL_TONE]);
-			break;
-	}
+	BK4819_WriteRegister(BK4819_REG_52, 0x828F | (Tail << 13));
 }
 
 void BK4819_EnableCDCSS(void)
@@ -1678,40 +1484,37 @@ void BK4819_PlayRoger(void)
 
 void BK4819_PlayRogerMDC(void)
 {
-	unsigned int i;
-
 	BK4819_SetAF(BK4819_AF_MUTE);
 
-	BK4819_WriteRegister(BK4819_REG_58, 0x37C3);   // FSK Enable,
-	                                               // RX Bandwidth FFSK 1200/1800
-	                                               // 0xAA or 0x55 Preamble
-	                                               // 11 RX Gain,
-	                                               // 101 RX Mode
-	                                               // TX FFSK 1200/1800
-	BK4819_WriteRegister(BK4819_REG_72, 0x3065);   // Set Tone-2 to 1200Hz
-	BK4819_WriteRegister(BK4819_REG_70, 0x00E0);   // Enable Tone-2 and Set Tone2 Gain
-	BK4819_WriteRegister(BK4819_REG_5D, 0x0D00);   // Set FSK data length to 13 bytes
-	BK4819_WriteRegister(BK4819_REG_59, 0x8068);   // 4 byte sync length, 6 byte preamble, clear TX FIFO
-	BK4819_WriteRegister(BK4819_REG_59, 0x0068);   // Same, but clear TX FIFO is now unset (clearing done)
-	BK4819_WriteRegister(BK4819_REG_5A, 0x5555);   // First two sync bytes
-	BK4819_WriteRegister(BK4819_REG_5B, 0x55AA);   // End of sync bytes. Total 4 bytes: 555555aa
-	BK4819_WriteRegister(BK4819_REG_5C, 0xAA30);   // Disable CRC
-
-	// Send the data from the roger table
-	for (i = 0; i < 7; i++)
-		BK4819_WriteRegister(BK4819_REG_5F, FSK_RogerTable[i]);
+	static const BK4819_RegValue_t start[] = {
+		{BK4819_REG_58, 0x37C3},  // FSK Enable, RX Bandwidth FFSK1200/1800, 0xAA or 0x55 Preamble, 11 RX Gain,
+		                          // 101 RX Mode, FFSK1200/1800 TX
+		{BK4819_REG_72, 0x3065},  // Set Tone-2 to 1200Hz
+		{BK4819_REG_70, 0x00E0},  // Enable Tone-2 and Set Tone2 Gain
+		{BK4819_REG_5D, 0x0D00},  // Set FSK data length to 13 bytes
+		{BK4819_REG_59, 0x8068},  // 4 byte sync length, 6 byte preamble, clear TX FIFO
+		{BK4819_REG_59, 0x0068},  // Same, but clear TX FIFO is now unset (clearing done)
+		{BK4819_REG_5A, 0x5555},  // First two sync bytes
+		{BK4819_REG_5B, 0x55AA},  // End of sync bytes. Total 4 bytes: 555555aa
+		{BK4819_REG_5C, 0xAA30},  // Disable CRC
+		// data
+		{BK4819_REG_5F, 0xF1A2}, {BK4819_REG_5F, 0x7446}, {BK4819_REG_5F, 0x61A4}, {BK4819_REG_5F, 0x6544},
+		{BK4819_REG_5F, 0x4E8A}, {BK4819_REG_5F, 0xE044}, {BK4819_REG_5F, 0xEA84},
+	};
+	BK4819_WriteTable(start, ARRAY_SIZE(start));
 
 	SYSTEM_DelayMs(20);
 
-	// 4 sync bytes, 6 byte preamble, Enable FSK TX
-	BK4819_WriteRegister(BK4819_REG_59, 0x0868);
+	BK4819_WriteRegister(BK4819_REG_59, 0x0868);  // 4 sync bytes, 6 byte preamble, Enable FSK TX
 
 	SYSTEM_DelayMs(180);
 
-	// Stop FSK TX, reset Tone-2, disable FSK
-	BK4819_WriteRegister(BK4819_REG_59, 0x0068);
-	BK4819_WriteRegister(BK4819_REG_70, 0x0000);
-	BK4819_WriteRegister(BK4819_REG_58, 0x0000);
+	static const BK4819_RegValue_t end[] = {
+		{BK4819_REG_59, 0x0068},  // stop FSK TX, reset Tone-2, disable FSK
+		{BK4819_REG_70, 0x0000},
+		{BK4819_REG_58, 0x0000},
+	};
+	BK4819_WriteTable(end, ARRAY_SIZE(end));
 }
 
 void BK4819_Enable_AfDac_DiscMode_TxDsp(void)
@@ -1732,18 +1535,7 @@ void BK4819_SetScrambleFrequencyControlWord(uint32_t Frequency)
 
 void BK4819_PlayDTMFEx(bool bLocalLoopback, char Code)
 {
-	BK4819_EnableDTMF();
-	BK4819_EnterTxMute();
-
-	BK4819_SetAF(bLocalLoopback ? BK4819_AF_BEEP : BK4819_AF_MUTE);
-
-	BK4819_WriteRegister(BK4819_REG_70,
-		BK4819_REG_70_MASK_ENABLE_TONE1                |
-		(DTMF_TONE1_GAIN << BK4819_REG_70_SHIFT_TONE1_TUNING_GAIN) |
-		BK4819_REG_70_MASK_ENABLE_TONE2                |
-		(DTMF_TONE2_GAIN << BK4819_REG_70_SHIFT_TONE2_TUNING_GAIN));
-
-	BK4819_EnableTXLink();
+	BK4819_EnterDTMF_TX(bLocalLoopback);
 
 	SYSTEM_DelayMs(50);
 

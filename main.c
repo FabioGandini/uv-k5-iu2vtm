@@ -79,7 +79,7 @@ void Main(void)
 
 	BOARD_ADC_GetBatteryInfo(&gBatteryCurrentVoltage);
 
-	BOARD_EEPROM_Init();
+	SETTINGS_Load();
 
 	BK4819_Init();
 

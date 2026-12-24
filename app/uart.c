@@ -297,7 +297,7 @@ static void CMD_051D(const uint8_t *pBuffer)
 		}
 
 		if (bReloadEeprom)
-			BOARD_EEPROM_Init();
+			SETTINGS_Load();
 	}
 
 	SendReply(&Reply, sizeof(Reply));

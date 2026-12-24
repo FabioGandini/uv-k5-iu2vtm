@@ -454,7 +454,7 @@ void DTMF_Reply(void)
 	if (pString == NULL)
 		return;
 
-	Delay = (gEeprom.DTMF_PRELOAD_TIME < 200) ? 200 : gEeprom.DTMF_PRELOAD_TIME;
+	Delay = (gEeprom.DTMF_PRELOAD_TIME * 10 < 200) ? 200 : gEeprom.DTMF_PRELOAD_TIME * 10;
 
 	if (gEeprom.DTMF_SIDE_TONE)
 	{	// the user will also hear the transmitted tones
@@ -469,10 +469,10 @@ void DTMF_Reply(void)
 	BK4819_PlayDTMFString(
 		pString,
 		1,
-		gEeprom.DTMF_FIRST_CODE_PERSIST_TIME,
-		gEeprom.DTMF_HASH_CODE_PERSIST_TIME,
-		gEeprom.DTMF_CODE_PERSIST_TIME,
-		gEeprom.DTMF_CODE_INTERVAL_TIME);
+		gEeprom.DTMF_FIRST_CODE_PERSIST_TIME * 10,
+		gEeprom.DTMF_HASH_CODE_PERSIST_TIME * 10,
+		gEeprom.DTMF_CODE_PERSIST_TIME * 10,
+		gEeprom.DTMF_CODE_INTERVAL_TIME * 10);
 
 	AUDIO_AudioPathOff();
 
