@@ -19,7 +19,6 @@
 #include "driver/bk4819.h"
 #include "driver/systick.h"
 
-bool     gRecalculateEncKey;
 
 uint8_t gEncryptionKey[32];
 

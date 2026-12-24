@@ -20,6 +20,7 @@
 #ifndef DTMF_H
 #define DTMF_H
 
+#include "globals.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -74,12 +75,8 @@ typedef enum DTMF_CallMode_t DTMF_CallMode_t;
 extern char              gDTMF_String[15];
 
 extern char              gDTMF_InputBox[15];
-extern uint8_t           gDTMF_InputBox_Index;
-extern bool              gDTMF_InputMode;
-extern uint8_t           gDTMF_PreviousIndex;
 
 extern char              gDTMF_RX_live[20];
-extern uint8_t           gDTMF_RX_live_timeout;
 
 #ifdef ENABLE_DTMF_CALLING
 extern char              gDTMF_RX[17];
@@ -101,7 +98,6 @@ extern DTMF_CallMode_t   gDTMF_CallMode;
 extern bool              gDTMF_IsTx;
 extern uint8_t           gDTMF_TxStopCountdown_500ms;
 #endif
-extern DTMF_ReplyState_t gDTMF_ReplyState;
 
 bool DTMF_ValidateCodes(char *pCode, const unsigned int size);
 char DTMF_GetCharacter(const unsigned int code);

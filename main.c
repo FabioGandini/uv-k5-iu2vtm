@@ -40,6 +40,7 @@
 #include "ui/lock.h"
 #include "ui/welcome.h"
 #include "ui/menu.h"
+#include "ui/ui.h"
 #include "version.h"
 #ifdef ENABLE_MESSENGER
 	#include "app/messenger.h"
@@ -49,6 +50,14 @@ void Main(void)
 {
 	unsigned int i;
 	BOOT_Mode_t  BootMode;
+
+	// the variables that don't start from zero
+	gKeyReading0              = KEY_INVALID;
+	gKeyReading1              = KEY_INVALID;
+	gRequestDisplayScreen     = DISPLAY_INVALID;
+	gScheduleDualWatch        = true;
+	gScheduleScanListen       = true;
+	gBatterySaveCountdown_10ms = battery_save_count_10ms;
 
 	// Enable clock gating of blocks we need
 	SYSCON_DEV_CLK_GATE = 0

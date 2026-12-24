@@ -18,6 +18,7 @@
 #ifndef DRIVER_KEYBOARD_H
 #define DRIVER_KEYBOARD_H
 
+#include "globals.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -45,10 +46,6 @@ enum KEY_Code_e {
 };
 typedef enum KEY_Code_e KEY_Code_t;
 
-extern KEY_Code_t gKeyReading0;
-extern KEY_Code_t gKeyReading1;
-extern uint16_t   gDebounceCounter;
-extern bool       gWasFKeyPressed;
 
 KEY_Code_t KEYBOARD_Poll(void);
 

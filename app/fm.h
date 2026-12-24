@@ -32,14 +32,10 @@ enum {
 	FM_SCAN_OFF = 0U,
 };
 
-extern bool              gFmRadioMode;
-extern uint8_t           gFmRadioCountdown_500ms;
 extern volatile uint16_t gFmPlayCountdown_10ms;
-extern volatile int8_t   gFM_ScanState;
 extern uint8_t           gFM_ChannelPosition;
 // Doubts about          whether this should be signed or not
 extern uint16_t          gFM_FrequencyDeviation;
-extern uint16_t          gFM_RestoreCountdown_10ms;
 
 void    FM_TurnOff(void);
 

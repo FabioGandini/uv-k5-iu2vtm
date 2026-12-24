@@ -31,12 +31,6 @@
 uint16_t          gBatteryCalibration[6];
 uint16_t          gBatteryCurrentVoltage;
 uint16_t          gBatteryVoltages[4];
-uint16_t          gBatteryVoltageAverage;
-uint8_t           gBatteryDisplayLevel;
-bool              gLowBatteryBlink;
-bool              gLowBattery;
-bool              gLowBatteryConfirmed;
-uint16_t          gBatteryCheckCounter;
 
 typedef enum {
 	BATTERY_LOW_INACTIVE,
@@ -48,7 +42,6 @@ typedef enum {
 uint16_t          lowBatteryCountdown;
 const uint16_t 	  lowBatteryPeriod = 30;
 
-volatile uint16_t gPowerSave_10ms;
 
 
 unsigned int BATTERY_VoltsToPercent(const unsigned int voltage_10mV)

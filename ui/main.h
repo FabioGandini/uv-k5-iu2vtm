@@ -19,6 +19,7 @@
 
 #ifndef UI_MAIN_H
 #define UI_MAIN_H
+#include "globals.h"
 
 enum center_line_t {
 	CENTER_LINE_NONE = 0,
@@ -30,7 +31,6 @@ enum center_line_t {
 };
 typedef enum center_line_t center_line_t;
 
-extern center_line_t center_line;
 
 void UI_DisplayAudioBar(void);
 void UI_UpdateRSSI(const int16_t rssi, const int vfo);

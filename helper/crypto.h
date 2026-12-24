@@ -13,9 +13,9 @@
  *     See the License for the specific language governing permissions and
  *     limitations under the License.
  */
+#include "globals.h"
 #include <stdbool.h>
 #include <stdint.h>
-extern bool          gRecalculateEncKey;
 extern uint8_t       gEncryptionKey[32];
 
 // Used for both encryption and decryption

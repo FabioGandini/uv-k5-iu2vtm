@@ -37,7 +37,6 @@
 #include "ui/main.h"
 #include "ui/ui.h"
 
-center_line_t center_line = CENTER_LINE_NONE;
 
 // ***************************************************************************
 

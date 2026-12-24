@@ -137,14 +137,10 @@ const t_menu_item MenuList[] =
 #define MENU_ITEM_X1    ((8 * MENU_LIST_WIDTH) + 2)
 #define MENU_ITEM_X2    (LCD_WIDTH - 1)
 
-bool    gIsInSubMenu;
-uint8_t gMenuCursor;
-int32_t gSubMenuSelection;
 
 // edit box
 char    edit_original[17]; // a copy of the text before editing so that we can easily test for changes/difference
 char    edit[17];
-int     edit_index;
 
 const t_menu_item *UI_MENU_GetItem(void)
 {

@@ -36,11 +36,7 @@
 const uint16_t FM_RADIO_MAX_FREQ = 1080; // 108  Mhz
 const uint16_t FM_RADIO_MIN_FREQ = 875;  // 87.5 Mhz
 
-bool              gFmRadioMode;
-uint8_t           gFmRadioCountdown_500ms;
 volatile uint16_t gFmPlayCountdown_10ms;
-volatile int8_t   gFM_ScanState;
-uint16_t          gFM_RestoreCountdown_10ms;
 
 void FM_TurnOff(void)
 {

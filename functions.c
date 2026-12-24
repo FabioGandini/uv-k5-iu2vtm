@@ -46,7 +46,6 @@
 	#include "app/messenger.h"
 #endif
 
-FUNCTION_Type_t gCurrentFunction;
 
 void FUNCTION_Init(void)
 {

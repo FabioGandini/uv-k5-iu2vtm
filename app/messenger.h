@@ -19,6 +19,7 @@
 
 #ifndef APP_MSG_H
 #define APP_MSG_H
+#include "globals.h"
 
 #ifdef ENABLE_MESSENGER
 
@@ -39,11 +40,9 @@ typedef enum KeyboardType {
   	END_TYPE_KBRD
 } KeyboardType;
 
-extern KeyboardType keyboardType;
 extern uint16_t gErrorsDuringMSG;
 extern char cMessage[PAYLOAD_LENGTH];
 extern char rxMessage[4][PAYLOAD_LENGTH + 2];
-extern uint8_t hasNewMessage;
 extern uint8_t keyTickCounter;
 extern uint8_t gMsgPongCountdown_500ms;
 void MSG_SendPing(void);

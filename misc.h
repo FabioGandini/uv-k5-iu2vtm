@@ -23,6 +23,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "globals.h"
+
 #ifndef ARRAY_SIZE
 	#define ARRAY_SIZE(x) (sizeof(x) / sizeof(x[0]))
 #endif
@@ -176,7 +178,6 @@ extern bool                  gSetting_KILLED;
 #define gSetting_live_DTMF_decoder gEeprom.SET_live_DTMF_decoder
 #define gSetting_battery_text gEeprom.SET_battery_text
 
-extern bool                  gMonitor;
 
 extern const uint32_t        gDefaultAesKey[4];
 extern uint32_t              gCustomAesKey[4];
@@ -218,22 +219,13 @@ typedef struct
 	bool         overSquelch; // determines whether signal is over squelch open threshold
 }  __attribute__((packed))  sLevelAttributes;
 
-extern volatile uint16_t     gBatterySaveCountdown_10ms;
 
-extern volatile bool         gPowerSaveCountdownExpired;
-extern volatile bool         gSchedulePowerSave;
 
-extern volatile bool         gScheduleDualWatch;
 
-extern volatile uint16_t     gDualWatchCountdown_10ms;
-extern bool                  gDualWatchActive;
 
-extern volatile uint8_t      gSerialConfigCountDown_500ms;
 
-extern volatile bool         gNextTimeslice_500ms;
 
 extern volatile uint16_t     gTxTimerCountdown_500ms;
-extern volatile bool         gTxTimeoutReached;
 
 extern volatile uint16_t     gTailNoteEliminationCountdown_10ms;
 
@@ -243,24 +235,15 @@ extern volatile uint16_t     gTailNoteEliminationCountdown_10ms;
 #ifdef ENABLE_NOAA
 	extern volatile uint16_t gNOAA_Countdown_10ms;
 #endif
-extern bool                  gEnableSpeaker;
-extern uint8_t               gKeyInputCountdown;
-extern uint8_t               gKeyLockCountdown;
 extern bool                  bIsInLockScreen;
-extern uint8_t               gUpdateStatus;
-extern uint8_t               gFoundCTCSS;
-extern uint8_t               gFoundCDCSS;
-extern bool                  gEndOfRxDetectedMaybe;
 
 extern int16_t               gVFO_RSSI[2];
 extern uint8_t               gVFO_RSSI_bar_level[2];
 
 // battery critical, limit functionality to minimum
-extern uint8_t               gReducedService;
 extern uint8_t               gBatteryVoltageIndex;
 
 // we are searching CTCSS/DCS inside RX ctcss/dcs menu
-extern bool         gCssBackgroundScan;
 
 
 enum
@@ -270,33 +253,12 @@ enum
 	SCAN_FWD = +1
 };
 
-extern volatile bool     gScheduleScanListen;
-extern volatile uint16_t gScanPauseDelayIn_10ms;
 
-extern bool                  gUpdateRSSI;
 extern AlarmState_t          gAlarmState;
-extern uint16_t              gMenuCountdown;
-extern bool                  gPttWasReleased;
-extern bool                  gPttWasPressed;
-extern bool                  gFlagReconfigureVfos;
-extern uint8_t               gVfoConfigureMode;
-extern bool                  gFlagResetVfos;
-extern bool                  gRequestSaveVFO;
-extern uint8_t               gRequestSaveChannel;
-extern bool                  gRequestSaveSettings;
-extern uint8_t               gKeypadLocked;
-extern bool                  gFlagPrepareTX;
 
-extern bool                  gFlagAcceptSetting;   // accept menu setting
-extern bool                  gFlagRefreshSetting;  // refresh menu display
 
 extern bool                  gFlagSaveVfo;
 extern bool                  gFlagSaveSettings;
-extern bool                  gFlagSaveChannel;
-extern bool                  g_CDCSS_Lost;
-extern uint8_t               gCDCSSCodeType;
-extern bool                  g_CTCSS_Lost;
-extern bool                  g_CxCSS_TAIL_Found;
 #ifdef ENABLE_VOX
 	extern bool              g_VOX_Lost;
 	extern bool              gVOX_NoiseDetected;
@@ -305,37 +267,21 @@ extern bool                  g_CxCSS_TAIL_Found;
 #endif
 
 // true means we are receiving signal
-extern bool                  g_SquelchLost;
-extern uint8_t               gFlashLightState;
-extern volatile uint16_t     gFlashLightBlinkCounter;
-extern bool                  gFlagEndTransmission;
-extern uint8_t               gNextMrChannel;
-extern ReceptionMode_t       gRxReceptionMode;
 
  //TRUE when dual watch is momentarly suspended and RX_VFO is locked to either last TX or RX
-extern bool                  gRxVfoIsActive;
 extern uint8_t               gAlarmToneCounter;
 extern uint16_t              gAlarmRunningCounter;
-extern bool                  gKeyBeingHeld;
-extern bool                  gPttIsPressed;
 extern uint8_t               gPttDebounceCounter;
-extern uint8_t               gMenuListCount;
 extern uint8_t               gBackup_CROSS_BAND_RX_TX;
-extern uint8_t               gScanDelay_10ms;
 #ifdef ENABLE_AIRCOPY
 	extern uint8_t           gAircopySendCountdown;
 #endif
-extern uint8_t               gFSKWriteIndex;
 #ifdef ENABLE_NOAA
 	extern bool              gIsNoaaMode;
 	extern uint8_t           gNoaaChannel;
 #endif
-extern volatile bool         gNextTimeslice;
 extern bool                  gUpdateDisplay;
 extern bool                  gF_LOCK;
-extern uint8_t               gShowChPrefix;
-extern volatile uint8_t      gFoundCDCSSCountdown_10ms;
-extern volatile uint8_t      gFoundCTCSSCountdown_10ms;
 #ifdef ENABLE_VOX
 	extern volatile uint16_t gVoxStopCountdown_10ms;
 #endif
@@ -344,14 +290,11 @@ extern volatile bool         gNextTimeslice40ms;
 	extern volatile uint16_t gNOAACountdown_10ms;
 	extern volatile bool     gScheduleNOAA;
 #endif
-extern volatile bool         gFlagTailNoteEliminationComplete;
-extern volatile uint8_t      gVFOStateResumeCountdown_500ms;
 #ifdef ENABLE_FMRADIO
 	extern volatile bool     gScheduleFM;
 #endif
 extern int16_t               gCurrentRSSI[2];   // now one per VFO
 extern uint8_t               gIsLocked;
-extern volatile uint8_t      boot_counter_10ms;
 
 int32_t NUMBER_AddWithWraparound(int32_t Base, int32_t Add, int32_t LowerLimit, int32_t UpperLimit);
 unsigned long StrToUL(const char * str);

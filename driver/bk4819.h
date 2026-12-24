@@ -20,6 +20,7 @@
 #ifndef DRIVER_BK4819_h
 #define DRIVER_BK4819_h
 
+#include "globals.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include "radio.h"
@@ -69,7 +70,6 @@ enum BK4819_CssScanResult_t
 typedef enum BK4819_CssScanResult_t BK4819_CssScanResult_t;
 
 // radio is asleep, not listening
-extern bool gRxIdleMode;
 
 void     BK4819_Init(void);
 uint16_t BK4819_ReadRegister(BK4819_REGISTER_t Register);

@@ -20,10 +20,10 @@
 #ifndef DRIVER_BACKLIGHT_H
 #define DRIVER_BACKLIGHT_H
 
+#include "globals.h"
 #include <stdint.h>
 #include <stdbool.h>
 
-extern uint16_t gBacklightCountdown;
 extern uint8_t gBacklightBrightness;
 
 #ifdef ENABLE_BLMIN_TMP_OFF

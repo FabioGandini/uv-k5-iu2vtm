@@ -55,7 +55,6 @@ char lastcMessage[PAYLOAD_LENGTH];
 char rxMessage[4][PAYLOAD_LENGTH + 2];
 unsigned char cIndex = 0;
 unsigned char prevKey = 0, prevLetter = 0;
-KeyboardType keyboardType = UPPERCASE;
 
 MsgStatus msgStatus = READY;
 
@@ -63,7 +62,6 @@ union DataPacket dataPacket;
 
 uint16_t gErrorsDuringMSG;
 
-uint8_t hasNewMessage = 0;
 
 uint8_t keyTickCounter = 0;
 

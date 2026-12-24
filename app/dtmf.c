@@ -40,12 +40,8 @@
 char              gDTMF_String[15];
 
 char              gDTMF_InputBox[15];
-uint8_t           gDTMF_InputBox_Index = 0;
-bool              gDTMF_InputMode      = false;
-uint8_t           gDTMF_PreviousIndex  = 0;
 
 char              gDTMF_RX_live[20];
-uint8_t           gDTMF_RX_live_timeout = 0;
 
 #ifdef ENABLE_DTMF_CALLING
 char              gDTMF_RX[17];
@@ -69,7 +65,6 @@ bool              gDTMF_IsTx;
 uint8_t           gDTMF_TxStopCountdown_500ms;
 bool              gDTMF_IsGroupCall;
 #endif
-DTMF_ReplyState_t gDTMF_ReplyState;
 
 #ifdef ENABLE_DTMF_CALLING
 void DTMF_clear_RX(void)

@@ -22,6 +22,7 @@
 #ifndef UI_MENU_H
 #define UI_MENU_H
 
+#include "globals.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -133,12 +134,8 @@ extern const t_menu_item MenuList[];
 
 extern const uint8_t     gSideFunctionIds[];
 
-extern bool              gIsInSubMenu;
-extern uint8_t           gMenuCursor;
-extern int32_t           gSubMenuSelection;
 extern char              edit_original[17];
 extern char              edit[17];
-extern int               edit_index;
 
 void UI_DisplayMenu(void);
 const t_menu_item *UI_MENU_GetItem(void);

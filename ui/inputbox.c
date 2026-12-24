@@ -23,7 +23,6 @@
 
 char    gInputBox[8];
 char    inputBoxAscii[9];
-uint8_t gInputBoxIndex;
 
 void INPUTBOX_Append(const KEY_Code_t Digit)
 {

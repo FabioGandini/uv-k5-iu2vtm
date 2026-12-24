@@ -42,9 +42,6 @@
 	#include "app/messenger.h"
 #endif
 
-VFO_Info_t    *gTxVfo;
-VFO_Info_t    *gRxVfo;
-VFO_Info_t    *gCurrentVfo;
 DCS_CodeType_t gCurrentCodeType;
 VfoState_t     VfoState[2];
 bool           gMuteMic;

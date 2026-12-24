@@ -37,7 +37,6 @@ static const uint8_t DTMF_TONE2_GAIN = 93;
 
 static uint16_t gBK4819_GpioOutState;
 
-bool gRxIdleMode;
 
 __inline uint16_t scale_freq(const uint16_t freq)
 {

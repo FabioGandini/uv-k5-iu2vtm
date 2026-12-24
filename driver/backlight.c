@@ -25,7 +25,6 @@
 #include "settings.h"
 
 // this is decremented once every 500ms
-uint16_t gBacklightCountdown = 0;
 bool backlightOn;
 
 void BACKLIGHT_InitHardware()

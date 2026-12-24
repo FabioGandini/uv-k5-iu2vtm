@@ -20,6 +20,8 @@
 #include <string.h>
 
 #include "misc.h"
+
+Globals_t G;
 #include "settings.h"
 
 const uint8_t     fm_radio_countdown_500ms         =  2000 / 500;  // 2 seconds
@@ -88,7 +90,6 @@ bool              gSetting_KILLED;
 
 
 
-bool              gMonitor = false;           // true opens the squelch
 
 uint32_t          gCustomAesKey[4];
 bool              bHasCustomAesKey;
@@ -106,104 +107,52 @@ ChannelAttributes_t gMR_ChannelAttributes[FREQ_CHANNEL_LAST + 1];
 ChannelFrequencyAttributes gMR_ChannelFrequencyAttributes[MR_CHANNEL_LAST +1];
 #endif
 
-volatile uint16_t gBatterySaveCountdown_10ms = battery_save_count_10ms;
 
-volatile bool     gPowerSaveCountdownExpired;
-volatile bool     gSchedulePowerSave;
 
-volatile bool     gScheduleDualWatch = true;
 
-volatile uint16_t gDualWatchCountdown_10ms;
-bool              gDualWatchActive           = false;
 
-volatile uint8_t  gSerialConfigCountDown_500ms;
 
-volatile bool     gNextTimeslice_500ms;
 
 volatile uint16_t gTxTimerCountdown_500ms;
-volatile bool     gTxTimeoutReached;
 
 volatile uint16_t gTailNoteEliminationCountdown_10ms;
 
-volatile uint8_t    gVFOStateResumeCountdown_500ms;
 
 #ifdef ENABLE_NOAA
 	volatile uint16_t gNOAA_Countdown_10ms;
 #endif
 
-bool              gEnableSpeaker;
-uint8_t           gKeyInputCountdown = 0;
-uint8_t           gKeyLockCountdown;
 bool              bIsInLockScreen;
-uint8_t           gUpdateStatus;
-uint8_t           gFoundCTCSS;
-uint8_t           gFoundCDCSS;
-bool              gEndOfRxDetectedMaybe;
 
 int16_t           gVFO_RSSI[2];
 uint8_t           gVFO_RSSI_bar_level[2];
 
-uint8_t           gReducedService;
 uint8_t           gBatteryVoltageIndex;
-bool     		  gCssBackgroundScan;
 
-volatile bool     gScheduleScanListen = true;
-volatile uint16_t gScanPauseDelayIn_10ms;
 
-bool              gUpdateRSSI;
 #if defined(ENABLE_ALARM) || defined(ENABLE_TX1750)
 	AlarmState_t  gAlarmState;
 #endif
-uint16_t          gMenuCountdown;
-bool              gPttWasReleased;
-bool              gPttWasPressed;
-uint8_t           gKeypadLocked;
-bool              gFlagReconfigureVfos;
-uint8_t           gVfoConfigureMode;
-bool              gFlagResetVfos;
-bool              gRequestSaveVFO;
-uint8_t           gRequestSaveChannel;
-bool              gRequestSaveSettings;
-bool              gFlagPrepareTX;
 
-bool              gFlagAcceptSetting;
-bool              gFlagRefreshSetting;
 
 bool              gFlagSaveVfo;
 bool              gFlagSaveSettings;
-bool              gFlagSaveChannel;
-bool              g_CDCSS_Lost;
-uint8_t           gCDCSSCodeType;
-bool              g_CTCSS_Lost;
-bool              g_CxCSS_TAIL_Found;
 #ifdef ENABLE_VOX
 	bool          g_VOX_Lost;
 	bool          gVOX_NoiseDetected;
 	uint16_t      gVoxResumeCountdown;
 	uint16_t      gVoxPauseCountdown;
 #endif
-bool              g_SquelchLost;
-uint8_t           gFlashLightState;
-volatile uint16_t gFlashLightBlinkCounter;
-bool              gFlagEndTransmission;
-uint8_t           gNextMrChannel;
-ReceptionMode_t   gRxReceptionMode;
 
-bool              gRxVfoIsActive;
 #ifdef ENABLE_ALARM
 	uint8_t       gAlarmToneCounter;
 	uint16_t      gAlarmRunningCounter;
 #endif
-bool              gKeyBeingHeld;
-bool              gPttIsPressed;
 uint8_t           gPttDebounceCounter;
-uint8_t           gMenuListCount;
 uint8_t           gBackup_CROSS_BAND_RX_TX;
-uint8_t           gScanDelay_10ms;
 #ifdef ENABLE_AIRCOPY
 	uint8_t       gAircopySendCountdown;
 #endif
-uint8_t           gFSKWriteIndex;
 
 #ifdef ENABLE_NOAA
 	bool          gIsNoaaMode;
@@ -214,11 +163,7 @@ bool              gUpdateDisplay;
 
 bool              gF_LOCK = false;
 
-uint8_t           gShowChPrefix;
 
-volatile bool     gNextTimeslice;
-volatile uint8_t  gFoundCDCSSCountdown_10ms;
-volatile uint8_t  gFoundCTCSSCountdown_10ms;
 #ifdef ENABLE_VOX
 	volatile uint16_t gVoxStopCountdown_10ms;
 #endif
@@ -227,12 +172,10 @@ volatile bool     gNextTimeslice40ms;
 	volatile uint16_t gNOAACountdown_10ms = 0;
 	volatile bool     gScheduleNOAA       = true;
 #endif
-volatile bool     gFlagTailNoteEliminationComplete;
 #ifdef ENABLE_FMRADIO
 	volatile bool gScheduleFM;
 #endif
 
-volatile uint8_t  boot_counter_10ms;
 
 int16_t           gCurrentRSSI[2] = {0, 0};  // now one per VFO
 

@@ -5,13 +5,8 @@
 #include "misc.h"
 #include "settings.h"
 
-int8_t            gScanStateDir;
-bool              gScanKeepResult;
-bool              gScanPauseMode;
 
 #ifdef ENABLE_SCAN_RANGES
-uint32_t          gScanRangeStart;
-uint32_t          gScanRangeStop;
 #endif
 
 scan_next_chan_t	currentScanList;
