@@ -236,6 +236,24 @@ void UI_UpdateRSSI(const int16_t rssi, const int vfo)
 
 // ***************************************************************************
 
+// frequency in big digits, the last 2 small. Above 1 GHz in the main font
+static void PrintFrequency(char *String, bool isGigaF, uint8_t line)
+{
+#ifdef ENABLE_BIG_FREQ
+	if (!isGigaF)
+	{
+		// show the remaining 2 small frequency digits
+		UI_PrintStringSmall(String + 7, 113, 0, line + 1);
+		String[7] = 0;
+		// show the main large frequency digits
+		UI_DisplayFrequency(String, 32, line, false);
+		return;
+	}
+#endif
+	// show the frequency in the main font
+	UI_PrintString(String, 32, 0, line, 8);
+}
+
 void UI_DisplayMain(void)
 {
 	const unsigned int line0 = 0;  // text screen line
@@ -430,29 +448,14 @@ void UI_DisplayMain(void)
 
 		if (state != VFO_STATE_NORMAL)
 		{
-			const char *state_list[] = {"", "BUSY", "BAT LOW", "TX DISABLE", "TIMEOUT", "ALARM", "VOLT HIGH"};
-			if (state < ARRAY_SIZE(state_list))
-				UI_PrintString(state_list[state], 31, 0, line, 8);
+			UI_PrintString(STR_Pick("\0BUSY\0BAT LOW\0TX DISABLE\0TIMEOUT\0ALARM\0VOLT HIGH", state), 31, 0, line, 8);
 		}
 		else if (gInputBoxIndex > 0 && IS_FREQ_CHANNEL(gEeprom.ScreenChannel[vfo_num]) && gEeprom.TX_VFO == vfo_num)
 		{	// user entering a frequency
 			const char * ascii = INPUTBOX_GetAscii();
 			bool isGigaF = frequency>=100000000;
 			sprintf(String, "%.*s.%.3s", 3 + isGigaF, ascii, ascii + 3 + isGigaF);
-#ifdef ENABLE_BIG_FREQ
-			if(!isGigaF) {
-				// show the remaining 2 small frequency digits
-				UI_PrintStringSmall(String + 7, 113, 0, line + 1);
-				String[7] = 0;
-				// show the main large frequency digits
-				UI_DisplayFrequency(String, 32, line, false);
-			}
-			else
-#endif
-			{
-				// show the frequency in the main font
-				UI_PrintString(String, 32, 0, line, 8);
-			}
+				PrintFrequency(String, isGigaF, line);
 
 			continue;
 		}
@@ -486,20 +489,7 @@ void UI_DisplayMain(void)
 				{
 					case MDF_FREQUENCY:	// show the channel frequency
 						sprintf(String, "%3u.%05u", frequency / 100000, frequency % 100000);
-#ifdef ENABLE_BIG_FREQ
-						if(frequency < 100000000) {
-							// show the remaining 2 small frequency digits
-							UI_PrintStringSmall(String + 7, 113, 0, line + 1);
-							String[7] = 0;
-							// show the main large frequency digits
-							UI_DisplayFrequency(String, 32, line, false);
-						}
-						else
-#endif
-						{
-							// show the frequency in the main font
-							UI_PrintString(String, 32, 0, line, 8);
-						}
+				PrintFrequency(String, frequency >= 100000000, line);
 
 						break;
 
@@ -538,20 +528,7 @@ void UI_DisplayMain(void)
 			{	// frequency mode
 				sprintf(String, "%3u.%05u", frequency / 100000, frequency % 100000);
 
-#ifdef ENABLE_BIG_FREQ
-				if(frequency < 100000000) {
-					// show the remaining 2 small frequency digits
-					UI_PrintStringSmall(String + 7, 113, 0, line + 1);
-					String[7] = 0;
-					// show the main large frequency digits
-					UI_DisplayFrequency(String, 32, line, false);
-				}
-				else
-#endif
-				{
-					// show the frequency in the main font
-					UI_PrintString(String, 32, 0, line, 8);
-				}
+				PrintFrequency(String, frequency >= 100000000, line);
 			}
 		}
 
@@ -593,9 +570,8 @@ void UI_DisplayMain(void)
 			case MODULATION_FM: {
 				const FREQ_Config_t *pConfig = (mode == 1) ? gEeprom.VfoInfo[vfo_num].pTX : gEeprom.VfoInfo[vfo_num].pRX;
 				const unsigned int code_type = pConfig->CodeType;
-				const char *code_list[] = {"", "CT", "DCS", "DCR"};
-				if (code_type < ARRAY_SIZE(code_list))
-					s = code_list[code_type];
+				if (code_type <= CODE_TYPE_REVERSE_DIGITAL)
+					s = STR_Pick("\0CT\0DCS\0DCR", code_type);
 				break;
 			}
 			default:

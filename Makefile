@@ -53,6 +53,14 @@ ENABLE_ENCRYPTION                       := 1
 
 #############################################################
 
+# The compact menu, settings table and drivers (IU2VTM) don't include these
+# features any more: better a clear message than an obscure compiler error.
+NOT_SUPPORTED := $(strip $(foreach f,OVERLAY AIRCOPY NOAA VOICE VOX ALARM TX1750 PWRON_PASSWORD \
+	DTMF_CALLING F_CAL_MENU BLMIN_TMP_OFF BYP_RAW_DEMODULATORS MESSENGER_UART,$(if $(filter 1,$(ENABLE_$(f))),ENABLE_$(f))))
+ifneq (,$(NOT_SUPPORTED))
+$(error $(NOT_SUPPORTED): not available in this version of the firmware)
+endif
+
 TARGET = firmware
 
 ifeq ($(ENABLE_CLANG),1)
@@ -246,6 +254,11 @@ endif
 
 # May cause unhelpful build failures
 #CFLAGS += -Wpadded
+
+# These two passes make the Cortex-M0 code about 600 bytes bigger
+ifeq ($(ENABLE_CLANG),0)
+	CFLAGS += -fno-tree-dominator-opts -fno-move-loop-invariants
+endif
 
 # catch any and all warnings
 CFLAGS += -Wextra
