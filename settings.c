@@ -207,8 +207,10 @@ void SETTINGS_Load(void)
 static void Save(unsigned int first, unsigned int last)
 {
 	uint8_t d[EE_SIZE];
+	uint8_t old[EE_SIZE];
 
-	EEPROM_ReadBuffer(EE_BASE, d, sizeof(d));
+	EEPROM_ReadBuffer(EE_BASE, old, sizeof(old));
+	memcpy(d, old, sizeof(d));
 
 	for (unsigned int i = first; i < last; i++)
 		d[Settings[i].addr] = ((uint8_t *)&gEeprom)[Settings[i].var];
@@ -233,7 +235,8 @@ static void Save(unsigned int first, unsigned int last)
 	}
 
 	for (unsigned int i = 0; i < EE_SIZE; i += 8)
-		EEPROM_WriteBuffer(EE_BASE + i, d + i, true);
+		if (memcmp(d + i, old + i, 8) != 0)
+			EEPROM_WriteBuffer(EE_BASE + i, d + i, true);
 }
 
 void SETTINGS_SaveVfoIndices(void)
