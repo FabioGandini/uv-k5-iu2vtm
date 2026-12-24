@@ -49,19 +49,9 @@ DCS_CodeType_t gCurrentCodeType;
 VfoState_t     VfoState[2];
 bool           gMuteMic;
 
-const char gModulationStr[][4] =
-{
-	"FM",
-	"AM",
-	"USB",
-	
-#ifdef ENABLE_BYP_RAW_DEMODULATORS
-	"BYP",
-	"RAW"
-#endif
-};
-
-const char *bwNames[5] = {"  25k", "12.5k", "8.33k", "6.25k", "   5k"};
+// lists for STR_Pick()
+const char gModulationStr[] = "FM\0AM\0USB";
+const char bwNames[] = "  25k\0" "12.5k\0" "8.33k\0" "6.25k\0" "   5k";
 
 bool RADIO_CheckValidChannel(uint16_t Channel, bool bCheckScanList, uint8_t VFO)
 {	// return true if the channel appears valid
@@ -233,7 +223,7 @@ void RADIO_ConfigureChannel(const unsigned int VFO, const unsigned int configure
 		pVfo->StepFrequency = gStepFrequencyTable[tmp];
 
 		tmp = data[7];
-		if (tmp > (ARRAY_SIZE(gSubMenu_SCRAMBLER) - 1))
+		if (tmp > SCRAMBLER_MAX)
 			tmp = 0;
 		pVfo->SCRAMBLING_TYPE = tmp;
 
@@ -1013,7 +1003,7 @@ void RADIO_PrepareTX(void)
 		if (gEeprom.TX_TIMEOUT_TIMER == 0)
 			gTxTimerCountdown_500ms = 60;   // 30 sec
 		else
-		if (gEeprom.TX_TIMEOUT_TIMER < (ARRAY_SIZE(gSubMenu_TOT) - 1))
+		if (gEeprom.TX_TIMEOUT_TIMER < TX_TIMEOUT_MAX)
 			gTxTimerCountdown_500ms = 120 * gEeprom.TX_TIMEOUT_TIMER;  // minutes
 		else
 			gTxTimerCountdown_500ms = 120 * 15;  // 15 minutes

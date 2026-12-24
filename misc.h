@@ -157,20 +157,20 @@ extern const uint16_t        scan_pause_delay_in_7_10ms;
 
 extern const uint8_t         gMicGain_dB2[5];
 
-extern bool                  gSetting_350TX;
+#define gSetting_350TX gEeprom.SET_350TX
 #ifdef ENABLE_DTMF_CALLING
 extern bool                  gSetting_KILLED;
 #endif
-extern bool                  gSetting_200TX;
-extern bool                  gSetting_500TX;
-extern bool                  gSetting_350EN;
-extern uint8_t               gSetting_F_LOCK;
-extern bool                  gSetting_ScrambleEnable;
+#define gSetting_200TX gEeprom.SET_200TX
+#define gSetting_500TX gEeprom.SET_500TX
+#define gSetting_350EN gEeprom.SET_350EN
+#define gSetting_F_LOCK gEeprom.SET_F_LOCK
+#define gSetting_ScrambleEnable gEeprom.SET_ScrambleEnable
 
-extern uint8_t               gSetting_backlight_on_tx_rx;
+#define gSetting_backlight_on_tx_rx gEeprom.SET_backlight_on_tx_rx
 
-extern bool                  gSetting_live_DTMF_decoder;
-extern uint8_t               gSetting_battery_text;
+#define gSetting_live_DTMF_decoder gEeprom.SET_live_DTMF_decoder
+#define gSetting_battery_text gEeprom.SET_battery_text
 
 extern bool                  gMonitor;
 

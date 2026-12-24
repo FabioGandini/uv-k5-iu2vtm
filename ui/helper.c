@@ -30,6 +30,14 @@
 	#define ARRAY_SIZE(arr) (sizeof(arr)/sizeof((arr)[0]))
 #endif
 
+// entry number 'n' of a list of strings separated by \0
+const char *STR_Pick(const char *list, unsigned int n)
+{
+	while (n--)
+		while (*list++) {}
+	return list;
+}
+
 void UI_GenerateChannelString(char *pString, const uint8_t Channel)
 {
 	unsigned int i;
@@ -54,6 +62,7 @@ void UI_GenerateChannelStringEx(char *pString, const bool bShowPrefix, const uin
 		unsigned int i;
 		for (i = 0; i < 3; i++)
 			pString[i] = (gInputBox[i] == 10) ? '-' : gInputBox[i] + '0';
+		pString[3] = 0;
 		return;
 	}
 
@@ -86,69 +95,40 @@ void UI_PrintString(const char *pString, uint8_t Start, uint8_t End, uint8_t Lin
 	}
 }
 
+// 7x8 text, 'font' is gFontSmall or gFontSmallBold
+static void PrintSmall(const char *p, uint8_t *pFb, const uint8_t (*font)[6])
+{
+	for (; *p; p++, pFb += 7)
+	{
+		const unsigned int index = (uint8_t)*p - ' ' - 1u;
+		if (index < ARRAY_SIZE(gFontSmall))
+			memcpy(pFb + 1, font[index], 6);
+	}
+}
+
+static void PrintSmallLine(const char *pString, uint8_t Start, uint8_t End, uint8_t Line, const uint8_t (*font)[6])
+{
+	if (End > Start)
+		Start += (((End - Start) - (strlen(pString) * 7)) + 1) / 2;
+
+	PrintSmall(pString, gFrameBuffer[Line] + Start, font);
+}
+
 void UI_PrintStringSmall(const char *pString, uint8_t Start, uint8_t End, uint8_t Line)
 {
-	const size_t Length = strlen(pString);
-	size_t       i;
-
-	const unsigned int char_width   = ARRAY_SIZE(gFontSmall[0]);
-	const unsigned int char_spacing = char_width + 1;
-
-	if (End > Start)
-		Start += (((End - Start) - (Length * char_spacing)) + 1) / 2;
-
-
-	uint8_t            *pFb         = gFrameBuffer[Line] + Start;
-	for (i = 0; i < Length; i++)
-	{
-		if (pString[i] > ' ')
-		{
-			const unsigned int index = (unsigned int)pString[i] - ' ' - 1;
-			if (index < ARRAY_SIZE(gFontSmall))
-				memmove(pFb + (i * char_spacing) + 1, &gFontSmall[index], char_width);
-		}
-	}
+	PrintSmallLine(pString, Start, End, Line, gFontSmall);
 }
 
 #ifdef ENABLE_SMALL_BOLD
 	void UI_PrintStringSmallBold(const char *pString, uint8_t Start, uint8_t End, uint8_t Line)
 	{
-		const size_t Length = strlen(pString);
-		size_t       i;
-	
-		const unsigned int char_width   = ARRAY_SIZE(gFontSmallBold[0]);
-		const unsigned int char_spacing = char_width + 1;
-
-		if (End > Start)
-			Start += (((End - Start) - (Length * char_spacing)) + 1) / 2;
-
-		uint8_t            *pFb         = gFrameBuffer[Line] + Start;
-		for (i = 0; i < Length; i++)
-		{
-			if (pString[i] > ' ')
-			{
-				const unsigned int index = (unsigned int)pString[i] - ' ' - 1;
-				if (index < ARRAY_SIZE(gFontSmallBold))
-					memmove(pFb + (i * char_spacing) + 1, &gFontSmallBold[index], char_width);
-			}
-		}
+		PrintSmallLine(pString, Start, End, Line, gFontSmallBold);
 	}
 #endif
 
 void UI_PrintStringSmallBuffer(const char *pString, uint8_t *buffer)
 {
-	size_t i;
-	const unsigned int char_width   = ARRAY_SIZE(gFontSmall[0]);
-	const unsigned int char_spacing = char_width + 1;
-	for (i = 0; i < strlen(pString); i++)
-	{
-		if (pString[i] > ' ')
-		{
-			const unsigned int index = (unsigned int)pString[i] - ' ' - 1;
-			if (index < ARRAY_SIZE(gFontSmall))
-				memmove(buffer + (i * char_spacing) + 1, &gFontSmall[index], char_width);
-		}
-	}
+	PrintSmall(pString, buffer, gFontSmall);
 }
 
 void UI_DisplayFrequency(const char *string, uint8_t X, uint8_t Y, bool center)
@@ -186,131 +166,55 @@ void UI_DisplayFrequency(const char *string, uint8_t X, uint8_t Y, bool center)
 	}
 }
 
-void UI_DrawPixelBuffer(uint8_t (*buffer)[128], uint8_t x, uint8_t y, bool black) 
-{
-	if(black)
-		buffer[y/8][x] |= 1 << (y%8);
-	else
-		buffer[y/8][x] &= ~(1 << (y%8));
-}
-
-static void sort(int16_t *a, int16_t *b)
-{
-	if(*a > *b) {
-		int16_t t = *a;
-		*a = *b;
-		*b = t;
-	}
-}
-
-void UI_DrawLineBuffer(uint8_t (*buffer)[128], int16_t x1, int16_t y1, int16_t x2, int16_t y2, bool black)
-{
-	if(x2==x1) {
-		sort(&y1, &y2);
-		for(int16_t i = y1; i <= y2; i++) {
-			UI_DrawPixelBuffer(buffer, x1, i, black);
-		}
-	} else {
-		const int multipl = 1000;
-		int a = (y2-y1)*multipl / (x2-x1);
-		int b = y1 - a * x1 / multipl;
-
-		sort(&x1, &x2);
-		for(int i = x1; i<= x2; i++)
-		{
-			UI_DrawPixelBuffer(buffer, i, i*a/multipl +b, black);
-		}
-	}
-}
-
-void UI_DrawRectangleBuffer(uint8_t (*buffer)[128], int16_t x1, int16_t y1, int16_t x2, int16_t y2, bool black)
-{
-	UI_DrawLineBuffer(buffer, x1,y1, x1,y2, black);
-	UI_DrawLineBuffer(buffer, x1,y1, x2,y1, black);
-	UI_DrawLineBuffer(buffer, x2,y1, x2,y2, black);
-	UI_DrawLineBuffer(buffer, x1,y2, x2,y2, black);
-}
-
 void UI_DisplayPopup(const char *string) 
 {
-	for(uint8_t i = 0; i < 7; i++) {
-		memset(gFrameBuffer[i], 0x00, 128);
-	}
-
-	// for(uint8_t i = 1; i < 5; i++) {
-	// 	memset(gFrameBuffer[i]+8, 0x00, 111);
-	// }
-
-	// for(uint8_t x = 10; x < 118; x++) {
-	// 	UI_DrawPixelBuffer(x, 10, true);
-	// 	UI_DrawPixelBuffer(x, 46-9, true);
-	// }
-
-	// for(uint8_t y = 11; y < 37; y++) {
-	// 	UI_DrawPixelBuffer(10, y, true);
-	// 	UI_DrawPixelBuffer(117, y, true);
-	// }
-	// DrawRectangle(9,9, 118,38, true);
+	memset(gFrameBuffer, 0, sizeof(gFrameBuffer));
 	UI_PrintString(string, 9, 118, 2, 8);
 	UI_PrintStringSmall("Press EXIT", 9, 118, 6);
 }
 
-void UI_DrawDottedLineBuffer(uint8_t (*buffer)[128], int16_t x1, int16_t y1, int16_t x2, int16_t y2, bool black, int dotSpacing)
-{
-    if (x2 == x1) {
-        sort(&y1, &y2);
-        for (int16_t i = y1; i <= y2; i += dotSpacing) {
-            UI_DrawPixelBuffer(buffer, x1, i, black);
-        }
-    } else {
-        const int multipl = 1000;
-        int a = (y2 - y1) * multipl / (x2 - x1);
-        int b = y1 - a * x1 / multipl;
-
-        sort(&x1, &x2);
-        for (int i = x1; i <= x2; i += dotSpacing) {
-            UI_DrawPixelBuffer(buffer, i, i * a / multipl + b, black);
-        }
-    }
-}
-
 // GUI functions
 
-void PutPixel(uint8_t x, uint8_t y, bool fill) {
-  UI_DrawPixelBuffer(gFrameBuffer, x, y, fill);
-}
-void PutPixelStatus(uint8_t x, uint8_t y, bool fill) {
-  UI_DrawPixelBuffer(&gStatusLine, x, y, fill);
-}
-
-void DrawVLine(int sy, int ey, int nx, bool fill) {
-  for (int i = sy; i <= ey; i++) {
-    if (i < 56 && nx < 128) {
-      PutPixel(nx, i, fill);
-    }
-  }
+static void PutPixelTo(uint8_t *line, uint8_t y, bool fill)
+{
+	const uint8_t mask = 1u << (y & 7u);
+	line += (y >> 3) * 128;
+	if (fill)
+		*line |= mask;
+	else
+		*line &= ~mask;
 }
 
-void GUI_DisplaySmallest(const char *pString, uint8_t x, uint8_t y,
-                                bool statusbar, bool fill) {
-  uint8_t c;
-  uint8_t pixels;
-  const uint8_t *p = (const uint8_t *)pString;
+void PutPixel(uint8_t x, uint8_t y, bool fill)
+{
+	PutPixelTo(gFrameBuffer[0] + x, y, fill);
+}
 
-  while ((c = *p++) && c != '\0') {
-    c -= 0x20;
-    for (int i = 0; i < 3; ++i) {
-      pixels = gFont3x5[c][i];
-      for (int j = 0; j < 6; ++j) {
-        if (pixels & 1) {
-          if (statusbar)
-            PutPixelStatus(x + i, y + j, fill);
-          else
-            PutPixel(x + i, y + j, fill);
-        }
-        pixels >>= 1;
-      }
-    }
-    x += 4;
-  }
+void UI_DrawDottedLineH(uint8_t x1, uint8_t x2, uint8_t y, uint8_t dotSpacing)
+{
+	for (; x1 <= x2; x1 += dotSpacing)
+		PutPixel(x1, y, true);
+}
+
+void DrawVLine(int sy, int ey, int nx, bool fill)
+{
+	for (int i = sy; i <= ey; i++)
+		if (i < 56 && nx < 128)
+			PutPixel(nx, i, fill);
+}
+
+void GUI_DisplaySmallest(const char *pString, uint8_t x, uint8_t y, bool statusbar, bool fill)
+{
+	uint8_t *line = (statusbar ? gStatusLine : gFrameBuffer[0]) + x;
+
+	for (; *pString; pString++, line++)
+	{
+		unsigned int c = (uint8_t)*pString - 0x20u;
+		if (c >= ARRAY_SIZE(gFont3x5))
+			c = '?' - 0x20;   // not printable
+		for (unsigned int i = 0; i < 3; i++, line++)
+			for (unsigned int j = 0; j < 6; j++)
+				if ((gFont3x5[c][i] >> j) & 1u)
+					PutPixelTo(line, y + j, fill);
+	}
 }

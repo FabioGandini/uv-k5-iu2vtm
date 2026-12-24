@@ -4,6 +4,8 @@
  * Modified work Copyright 2024 kamilsss655
  * https://github.com/kamilsss655
  *
+ * Table driven menu 2026 IU2VTM
+ *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -23,14 +25,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "audio.h"     // VOICE_ID_t
 #include "settings.h"
-
-typedef struct {
-	const char  name[7];    // menu display area only has room for 6 characters
-	VOICE_ID_t  voice_id;
-	uint8_t     menu_id;
-} t_menu_item;
 
 enum
 {
@@ -53,31 +48,17 @@ enum
 	MENU_MEM_NAME,
 	MENU_MDF,
 	MENU_SAVE,
-#ifdef ENABLE_VOX
-	MENU_VOX,
-	MENU_VOX_DELAY,
-#endif
 	MENU_ABR,
 	MENU_ABR_ON_TX_RX,
 	MENU_ABR_MIN,
 	MENU_ABR_MAX,
 	MENU_TDR,
-#ifdef ENABLE_PWRON_PASSWORD
-	MENU_PASSWORD,
-#endif
-#ifdef ENABLE_ENCRYPTION
 	MENU_ENC_KEY,
 	MENU_MSG_ENC,
-#endif
-#ifdef ENABLE_MESSENGER
 	MENU_MSG_RX,
 	MENU_MSG_ACK,
 	MENU_MSG_MODULATION,
-#endif
 	MENU_BEEP,
-#ifdef ENABLE_VOICE
-	MENU_VOICE,
-#endif
 	MENU_SC_REV,
 	MENU_AUTOLK,
 	MENU_S_LIST,
@@ -85,34 +66,12 @@ enum
 	MENU_MIC,
 	MENU_COMPAND,
 	MENU_1_CALL,
-#ifdef ENABLE_ALARM
-	MENU_AL_MOD,
-#endif
-#ifdef ENABLE_DTMF_CALLING
-	MENU_ANI_ID,
-#endif
-	MENU_UPCODE,
-	MENU_DWCODE,
-	MENU_PTT_ID,
-	MENU_D_ST,
-#ifdef ENABLE_DTMF_CALLING
-	MENU_D_RSP,
-	MENU_D_HOLD,
-#endif
-	MENU_D_PRE,
-#ifdef ENABLE_DTMF_CALLING	
-	MENU_D_DCD,
-	MENU_D_LIST,
-#endif
 	MENU_D_LIVE_DEC,
 	MENU_PONMSG,
 	MENU_ROGER,
 	MENU_VOL,
 	MENU_BAT_TXT,
 	MENU_AM,
-#ifdef ENABLE_NOAA
-	MENU_NOAA_S,
-#endif
 	MENU_RESET,
 	MENU_F_LOCK,
 	MENU_200TX,
@@ -120,9 +79,6 @@ enum
 	MENU_500TX,
 	MENU_350EN,
 	MENU_SCREN,
-#ifdef ENABLE_F_CAL_MENU
-	MENU_F_CALI,  // reference xtal calibration
-#endif
 	MENU_BATCAL,  // battery voltage calibration
 	MENU_F1SHRT,
 	MENU_F1LONG,
@@ -130,61 +86,62 @@ enum
 	MENU_F2LONG,
 	MENU_MLONG,
 	MENU_BATTYP,
-	MENU_RX_AGC
+	MENU_RX_AGC,
+	MENU_END = 0xFF
 };
 
-extern const uint8_t FIRST_HIDDEN_MENU_ITEM;
+// first of the items shown only with PTT + side key 1 at power on
+#define FIRST_HIDDEN_MENU_ITEM MENU_F_LOCK
+
+// where the value of a menu item is
+enum {
+	T_SPECIAL = 0,  // handled by id in app/menu.c
+	T_EE,           // uint8_t in gEeprom
+	T_VFO,          // uint8_t in gTxVfo
+	T_BIT           // + n: bit n of gEeprom.MESSENGER_CONFIG
+};
+
+// what has to be done after the value has changed
+enum {
+	// save the settings, then ...
+	A_SAVE = 0,
+	A_RECONF,       // reconfigure the radio
+	A_CONFIGURE,    // configure the VFO
+	A_RELOAD,       // reload both VFO's
+	// save the channel
+	A_CHANNEL,
+	A_ATTRIBUTES    // save only the channel attributes
+};
+
+// One line per menu item: to add a setting that is an uint8_t of gEeprom or
+// of the VFO, a new line in MenuList[] is all that is needed.
+typedef struct {
+	char        name[7];   // menu display area only has room for 6 characters
+	uint8_t     menu_id;
+	const char *list;      // names of the values separated by \0, NULL = show the number
+	uint8_t     max;       // highest value, 0 = no limits
+	uint8_t     type;      // T_xxx
+	uint8_t     var;       // offset of the value
+	uint8_t     after;     // A_xxx
+} t_menu_item;
+
 extern const t_menu_item MenuList[];
 
-extern const char        gSubMenu_TXP[3][5];
-extern const char        gSubMenu_SFT_D[3][4];
-extern const char        gSubMenu_W_N[2][7];
-extern const char        gSubMenu_OFF_ON[2][4];
-extern const char        gSubMenu_SAVE[5][4];
-extern const char        gSubMenu_TOT[11][7];
-extern const char* const gSubMenu_RXMode[4];
+#define BACKLIGHT_TIME_MAX    7   // always on
+#define TX_TIMEOUT_MAX       10   // 15 min
+#define SCRAMBLER_MAX        10
 
-#ifdef ENABLE_VOICE
-	extern const char    gSubMenu_VOICE[3][4];
-#endif
-extern const char        gSubMenu_SC_REV[3][8];
-extern const char* const gSubMenu_MDF[4];
-#ifdef ENABLE_ALARM
-	extern const char    gSubMenu_AL_MOD[2][5];
-#endif
-#ifdef ENABLE_DTMF_CALLING
-extern const char        gSubMenu_D_RSP[4][11];
-#endif
-extern const char* const gSubMenu_PTT_ID[5];
-extern const char        gSubMenu_PONMSG[4][8];
-extern const char        gSubMenu_ROGER[3][6];
-extern const char        gSubMenu_RESET[2][4];
-extern const char* const gSubMenu_F_LOCK[F_LOCK_LEN];
-extern const char        gSubMenu_BACKLIGHT[8][7];
-extern const char        gSubMenu_RX_TX[4][6];
-extern const char        gSubMenu_BAT_TXT[3][8];
-extern const char 		 gSubMenu_BATTYP[2][9];
-extern const char        gSubMenu_SCRAMBLER[11][7];
-extern const char        gSubMenu_RX_AGC[3][6];
-#ifdef ENABLE_MESSENGER
-extern const char        gSubMenu_MSG_MODULATION[3][10];
-#endif
+extern const uint8_t     gSideFunctionIds[];
 
-typedef struct {char* name; uint8_t id;} t_sidefunction;
-extern const uint8_t 		 gSubMenu_SIDEFUNCTIONS_size;
-extern const t_sidefunction* gSubMenu_SIDEFUNCTIONS;
-				         
 extern bool              gIsInSubMenu;
-				         
 extern uint8_t           gMenuCursor;
-
 extern int32_t           gSubMenuSelection;
-				         
 extern char              edit_original[17];
 extern char              edit[17];
 extern int               edit_index;
 
 void UI_DisplayMenu(void);
+const t_menu_item *UI_MENU_GetItem(void);
 int UI_MENU_GetCurrentMenuId();
 uint8_t UI_MENU_GetMenuIdx(uint8_t id);
 bool UI_MENU_IsAllowedToEdit(int menu_id);

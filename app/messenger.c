@@ -48,16 +48,7 @@ const uint8_t MSG_BUTTON_EVENT_LONG =  MSG_BUTTON_STATE_HELD;
 
 const uint8_t MAX_MSG_LENGTH = PAYLOAD_LENGTH - 1;
 
-uint16_t TONE2_FREQ;
-
 #define NEXT_CHAR_DELAY 100 // 10ms tick
-
-char T9TableLow[9][4] = { {',', '.', '?', '!'}, {'a', 'b', 'c', '\0'}, {'d', 'e', 'f', '\0'}, {'g', 'h', 'i', '\0'}, {'j', 'k', 'l', '\0'}, {'m', 'n', 'o', '\0'}, {'p', 'q', 'r', 's'}, {'t', 'u', 'v', '\0'}, {'w', 'x', 'y', 'z'} };
-char T9TableUp[9][4] = { {',', '.', '?', '!'}, {'A', 'B', 'C', '\0'}, {'D', 'E', 'F', '\0'}, {'G', 'H', 'I', '\0'}, {'J', 'K', 'L', '\0'}, {'M', 'N', 'O', '\0'}, {'P', 'Q', 'R', 'S'}, {'T', 'U', 'V', '\0'}, {'W', 'X', 'Y', 'Z'} };
-unsigned char numberOfLettersAssignedToKey[9] = { 4, 3, 3, 3, 3, 3, 4, 3, 4 };
-
-char T9TableNum[9][4] = { {'1', '\0', '\0', '\0'}, {'2', '\0', '\0', '\0'}, {'3', '\0', '\0', '\0'}, {'4', '\0', '\0', '\0'}, {'5', '\0', '\0', '\0'}, {'6', '\0', '\0', '\0'}, {'7', '\0', '\0', '\0'}, {'8', '\0', '\0', '\0'}, {'9', '\0', '\0', '\0'} };
-unsigned char numberOfNumsAssignedToKey[9] = { 1, 1, 1, 1, 1, 1, 1, 1, 1 };
 
 char cMessage[PAYLOAD_LENGTH];
 char lastcMessage[PAYLOAD_LENGTH];
@@ -187,14 +178,10 @@ void MSG_EnableRX(const bool enable) {
 
 // -----------------------------------------------------
 
-void moveUP(char (*rxMessages)[PAYLOAD_LENGTH + 2]) {
-    // Shift existing lines up
-    strcpy(rxMessages[0], rxMessages[1]);
-	strcpy(rxMessages[1], rxMessages[2]);
-	strcpy(rxMessages[2], rxMessages[3]);
-
-    // Insert the new line at the last position
-	memset(rxMessages[3], 0, sizeof(rxMessages[3]));
+// scroll the message list and clear the last line
+static void moveUP(void) {
+	memmove(rxMessage[0], rxMessage[1], sizeof(rxMessage) - sizeof(rxMessage[0]));
+	memset(rxMessage[3], 0, sizeof(rxMessage[3]));
 }
 
 void MSG_SendPacket() {
@@ -218,9 +205,8 @@ void MSG_SendPacket() {
 
 		// display sent message (before encryption)
 		if (dataPacket.data.header < ACK_PACKET) {
-			moveUP(rxMessage);
+			moveUP();
 			sprintf(rxMessage[3], "> %s", dataPacket.data.payload);
-			memset(lastcMessage, 0, sizeof(lastcMessage));
 			memcpy(lastcMessage, dataPacket.data.payload, PAYLOAD_LENGTH);
 			cIndex = 0;
 			prevKey = 0;
@@ -274,13 +260,6 @@ void MSG_SendPacket() {
 	} else {
 		AUDIO_PlayBeep(BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL);
 	}
-}
-
-uint8_t validate_char( uint8_t rchar ) {
-	if ( (rchar == 0x1b) || (rchar >= 32 && rchar <= 127) ) {
-		return rchar;
-	}
-	return 32;
 }
 
 void MSG_StorePacket(const uint16_t interrupt_bits) {
@@ -391,7 +370,7 @@ void MSG_SendPing(void) {
 	MSG_ClearPacketBuffer();
 	dataPacket.data.header = PING_PACKET;
 	MSG_FillCallsignPayload();
-	moveUP(rxMessage);
+	moveUP();
 	strcpy(rxMessage[3], "PING >");
 	gUpdateDisplay = true;
 	MSG_SendPacket();
@@ -425,7 +404,7 @@ void MSG_HandleReceive(){
 		gUpdateDisplay = true;
 	#endif
 	} else if (dataPacket.data.header == PING_PACKET || dataPacket.data.header == PONG_PACKET) {
-		moveUP(rxMessage);
+		moveUP();
 		if (dataPacket.data.header == PING_PACKET) {
 			snprintf(rxMessage[3], PAYLOAD_LENGTH + 2, "PING< %s", dataPacket.data.payload);
 		} else {
@@ -450,7 +429,7 @@ void MSG_HandleReceive(){
 		gUpdateDisplay = true;
 		return;
 	} else {
-		moveUP(rxMessage);
+		moveUP();
 		if (dataPacket.data.header >= INVALID_PACKET) {
 			snprintf(rxMessage[3], PAYLOAD_LENGTH + 2, "ERROR: INVALID PACKET.");
 		}
@@ -465,10 +444,8 @@ void MSG_HandleReceive(){
 						&dataPacket.data.nonce,
 						gEncryptionKey);
 				}
-				snprintf(rxMessage[3], PAYLOAD_LENGTH + 2, "< %s", dataPacket.data.payload);
-			#else
-				snprintf(rxMessage[3], PAYLOAD_LENGTH + 2, "< %s", dataPacket.data.payload);
 			#endif
+			snprintf(rxMessage[3], PAYLOAD_LENGTH + 2, "< %s", dataPacket.data.payload);
 			#ifdef ENABLE_MESSENGER_UART
 				UART_printf("SMS<%s\r\n", dataPacket.data.payload);
 			#endif
@@ -501,55 +478,42 @@ void MSG_HandleReceive(){
 
 // ---------------------------------------------------------------------------------
 
-void insertCharInMessage(uint8_t key) {
-	if ( key == KEY_0 ) {
-		if ( keyboardType == NUMERIC ) {
-			cMessage[cIndex] = '0';
-		} else {
-			cMessage[cIndex] = ' ';
-		}
-		if ( cIndex < MAX_MSG_LENGTH ) {
-			cIndex++;
-		}
-	} else if (prevKey == key)
-	{
-		cIndex = (cIndex > 0) ? cIndex - 1 : 0;
-		if ( keyboardType == NUMERIC ) {
-			cMessage[cIndex] = T9TableNum[key - 1][(++prevLetter) % numberOfNumsAssignedToKey[key - 1]];
-		} else if ( keyboardType == LOWERCASE ) {
-			cMessage[cIndex] = T9TableLow[key - 1][(++prevLetter) % numberOfLettersAssignedToKey[key - 1]];
-		} else {
-			cMessage[cIndex] = T9TableUp[key - 1][(++prevLetter) % numberOfLettersAssignedToKey[key - 1]];
-		}
-		if ( cIndex < MAX_MSG_LENGTH ) {
-			cIndex++;
-		}
-	}
-	else
-	{
-		prevLetter = 0;
-		if ( cIndex >= MAX_MSG_LENGTH ) {
-			cIndex = (cIndex > 0) ? cIndex - 1 : 0;
-		}
-		if ( keyboardType == NUMERIC ) {
-			cMessage[cIndex] = T9TableNum[key - 1][prevLetter];
-		} else if ( keyboardType == LOWERCASE ) {
-			cMessage[cIndex] = T9TableLow[key - 1][prevLetter];
-		} else {
-			cMessage[cIndex] = T9TableUp[key - 1][prevLetter];
-		}
-		if ( cIndex < MAX_MSG_LENGTH ) {
-			cIndex++;
-		}
+// character number 'n' (press count) of a key, phone keypad layout
+static char T9_GetChar(uint8_t key, uint8_t n) {
+	if (keyboardType == NUMERIC)
+		return '0' + key;
+	if (key == 1)
+		return ",.?!"[n % 4];
+	// 3 letters on each key from 2, except 4 letters on 7 (pqrs) and 9 (wxyz)
+	const char c = ((keyboardType == LOWERCASE) ? 'a' : 'A') + (key - 2) * 3 + (key > 7);
+	return c + n % ((key == 7 || key == 9) ? 4 : 3);
+}
 
+void insertCharInMessage(uint8_t key) {
+	char c;
+	if (key == KEY_0)
+		c = (keyboardType == NUMERIC) ? '0' : ' ';
+	else {
+		if (prevKey == key) {
+			// same key again: next letter in place of the last one
+			prevLetter++;
+			if (cIndex > 0)
+				cIndex--;
+		} else {
+			prevLetter = 0;
+			if (cIndex >= MAX_MSG_LENGTH)
+				cIndex--;
+		}
+		c = T9_GetChar(key, prevLetter);
 	}
+	cMessage[cIndex] = c;
+	if (cIndex < MAX_MSG_LENGTH)
+		cIndex++;
 	cMessage[cIndex] = '\0';
-	if ( keyboardType == NUMERIC ) {
-		prevKey = 0;
-		prevLetter = 0;
-	} else {
+	if (keyboardType == NUMERIC)
+		prevKey = prevLetter = 0;
+	else
 		prevKey = key;
-	}
 }
 
 void processBackspace() {
@@ -590,7 +554,6 @@ void  MSG_ProcessKeys(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld) {
 				processBackspace();
 				break;
 			case KEY_UP:
-				memset(cMessage, 0, sizeof(cMessage));
 				memcpy(cMessage, lastcMessage, PAYLOAD_LENGTH);
 				cIndex = strlen(cMessage);
 				break;
@@ -634,17 +597,10 @@ void MSG_ClearPacketBuffer()
 
 void MSG_Send(const char *cMessage){
 	MSG_ClearPacketBuffer();
+	dataPacket.data.header = MESSAGE_PACKET;
 	#ifdef ENABLE_ENCRYPTION
-		if(gEeprom.MESSENGER_CONFIG.data.encrypt)
-		{
-			dataPacket.data.header=ENCRYPTED_MESSAGE_PACKET;
-		}
-		else
-		{
-			dataPacket.data.header=MESSAGE_PACKET;
-		}
-	#else
-		dataPacket.data.header=MESSAGE_PACKET;
+		if (gEeprom.MESSENGER_CONFIG.data.encrypt)
+			dataPacket.data.header = ENCRYPTED_MESSAGE_PACKET;
 	#endif
 	memcpy(dataPacket.data.payload, cMessage, sizeof(dataPacket.data.payload));
 	MSG_SendPacket();
@@ -668,146 +624,20 @@ void MSG_ConfigureFSK(bool rx)
 	// <6:0>  0 TONE2/FSK tuning gain
 	//        0 ~ 127
 	//
-	BK4819_WriteRegister(BK4819_REG_70,
-		( 0u << 15) |    // 0
-		( 0u <<  8) |    // 0
-		( 1u <<  7) |    // 1
-		(96u <<  0));    // 96
-
 	// AFSK 1.2K only, like the UV-K1/K10 (interoperability)
 	gEeprom.MESSENGER_CONFIG.data.modulation = MOD_AFSK_1200;
 
-	// Tone2 = FSK baudrate                       // kamilsss655 2024
-	switch(gEeprom.MESSENGER_CONFIG.data.modulation)
-	{
-		case MOD_AFSK_1200:
-			TONE2_FREQ = 12389u;
-			break;
-		case MOD_FSK_700:
-			TONE2_FREQ = 7227u;
-			break;
-		case MOD_FSK_450:
-			TONE2_FREQ = 4646u;
-			break;
-	}
-
-	BK4819_WriteRegister(BK4819_REG_72, TONE2_FREQ);
-	
-	switch(gEeprom.MESSENGER_CONFIG.data.modulation)
-	{
-		case MOD_FSK_700:
-		case MOD_FSK_450:
-			BK4819_WriteRegister(BK4819_REG_58,
-				(0u << 13) |		// 1 FSK TX mode selection
-									//   0 = FSK 1.2K and FSK 2.4K TX .. no tones, direct FM
-									//   1 = FFSK 1200 / 1800 TX
-									//   2 = ???
-									//   3 = FFSK 1200 / 2400 TX
-									//   4 = ???
-									//   5 = NOAA SAME TX
-									//   6 = ???
-									//   7 = ???
-									//
-				(0u << 10) |		// 0 FSK RX mode selection
-									//   0 = FSK 1.2K, FSK 2.4K RX and NOAA SAME RX .. no tones, direct FM
-									//   1 = ???
-									//   2 = ???
-									//   3 = ???
-									//   4 = FFSK 1200 / 2400 RX
-									//   5 = ???
-									//   6 = ???
-									//   7 = FFSK 1200 / 1800 RX
-									//
-				(3u << 8) |			// 0 FSK RX gain
-									//   0 ~ 3
-									//
-				(0u << 6) |			// 0 ???
-									//   0 ~ 3
-									//
-				(0u << 4) |			// 0 FSK preamble type selection
-									//   0 = 0xAA or 0x55 due to the MSB of FSK sync byte 0
-									//   1 = ???
-									//   2 = 0x55
-									//   3 = 0xAA
-									//
-				(0u << 1) |			// 1 FSK RX bandwidth setting
-									//   0 = FSK 1.2K .. no tones, direct FM
-									//   1 = FFSK 1200 / 1800
-									//   2 = NOAA SAME RX
-									//   3 = ???
-									//   4 = FSK 2.4K and FFSK 1200 / 2400
-									//   5 = ???
-									//   6 = ???
-									//   7 = ???
-									//
-				(1u << 0));			// 1 FSK enable
-									//   0 = disable
-									//   1 = enable
-		break;
-		case MOD_AFSK_1200:
-			BK4819_WriteRegister(BK4819_REG_58,
-				(1u << 13) |		// 1 FSK TX mode selection
-									//   0 = FSK 1.2K and FSK 2.4K TX .. no tones, direct FM
-									//   1 = FFSK 1200 / 1800 TX
-									//   2 = ???
-									//   3 = FFSK 1200 / 2400 TX
-									//   4 = ???
-									//   5 = NOAA SAME TX
-									//   6 = ???
-									//   7 = ???
-									//
-				(7u << 10) |		// 0 FSK RX mode selection
-									//   0 = FSK 1.2K, FSK 2.4K RX and NOAA SAME RX .. no tones, direct FM
-									//   1 = ???
-									//   2 = ???
-									//   3 = ???
-									//   4 = FFSK 1200 / 2400 RX
-									//   5 = ???
-									//   6 = ???
-									//   7 = FFSK 1200 / 1800 RX
-									//
-				(3u << 8) |			// 0 FSK RX gain
-									//   0 ~ 3
-									//
-				(0u << 6) |			// 0 ???
-									//   0 ~ 3
-									//
-				(0u << 4) |			// 0 FSK preamble type selection
-									//   0 = 0xAA or 0x55 due to the MSB of FSK sync byte 0
-									//   1 = ???
-									//   2 = 0x55
-									//   3 = 0xAA
-									//
-				(1u << 1) |			// 1 FSK RX bandwidth setting
-									//   0 = FSK 1.2K .. no tones, direct FM
-									//   1 = FFSK 1200 / 1800
-									//   2 = NOAA SAME RX
-									//   3 = ???
-									//   4 = FSK 2.4K and FFSK 1200 / 2400
-									//   5 = ???
-									//   6 = ???
-									//   7 = ???
-									//
-				(1u << 0));			// 1 FSK enable
-									//   0 = disable
-									//   1 = enable
-		break;
-	}
-
-	// REG_5A .. bytes 0 & 1 sync pattern
-	//
-	// <15:8> sync byte 0
-	// < 7:0> sync byte 1
-	BK4819_WriteRegister(BK4819_REG_5A, 0x3072);
-
-	// REG_5B .. bytes 2 & 3 sync pattern
-	//
-	// <15:8> sync byte 2
-	// < 7:0> sync byte 3
-	BK4819_WriteRegister(BK4819_REG_5B, 0x576C);
-
-	// disable CRC
-	BK4819_WriteRegister(BK4819_REG_5C, 0x5625);
+	static const BK4819_RegValue_t regs[] = {
+		{BK4819_REG_70, (1u << 7) | 96},  // TONE2 enable, gain 96
+		{BK4819_REG_72, 12389},           // TONE2 = 1200 baud
+		// REG_58: FFSK 1200/1800 TX <15:13>=1 and RX <12:10>=7, RX gain 3 <9:8>,
+		// RX bandwidth FFSK 1200/1800 <3:1>=1, FSK enable <0>
+		{BK4819_REG_58, (1u << 13) | (7u << 10) | (3u << 8) | (1u << 1) | 1},
+		{BK4819_REG_5A, 0x3072},          // sync bytes 0 & 1
+		{BK4819_REG_5B, 0x576C},          // sync bytes 2 & 3
+		{BK4819_REG_5C, 0x5625},          // CRC disabled
+	};
+	BK4819_WriteTable(regs, ARRAY_SIZE(regs));
 
 	// set the almost full threshold
 	if(rx)
@@ -816,12 +646,10 @@ void MSG_ConfigureFSK(bool rx)
 	// packet size .. sync + packet - size of a single packet
 
 	uint16_t size = sizeof(dataPacket.serializedArray);
-	// size -= (fsk_reg59 & (1u << 3)) ? 4 : 2;
 	if(rx)
 		size = (((size + 1) / 2) * 2) + 2;             // round up to even, else FSK RX doesn't work
 
 	BK4819_WriteRegister(BK4819_REG_5D, (size << 8));
-	// BK4819_WriteRegister(BK4819_REG_5D, ((sizeof(dataPacket.serializedArray)) << 8));
 
 	// clear FIFO's
 	BK4819_FskClearFifo();

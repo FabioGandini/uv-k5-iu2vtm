@@ -193,6 +193,12 @@ void BK4819_WriteRegister(BK4819_REGISTER_t Register, uint16_t Data)
 	GPIO_SetBit(&GPIOC->DATA, GPIOC_PIN_BK4819_SDA);
 }
 
+void BK4819_WriteTable(const BK4819_RegValue_t *p, unsigned int n)
+{
+	for (; n; n--, p++)
+		BK4819_WriteRegister(p->reg, p->val);
+}
+
 void BK4819_WriteU8(uint8_t Data)
 {
 	unsigned int i;

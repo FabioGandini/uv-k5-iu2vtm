@@ -157,8 +157,6 @@ typedef struct {
 	// 
 	uint8_t               TX_VFO;
 
-	uint8_t               field7_0xa;
-	uint8_t               field8_0xb;
 
 	#ifdef ENABLE_FMRADIO
 		uint16_t          FM_FrequencyPlaying;
@@ -167,9 +165,13 @@ typedef struct {
 	uint8_t               SQUELCH_LEVEL;
 	uint8_t               TX_TIMEOUT_TIMER;
 	bool                  KEY_LOCK;
+#ifdef ENABLE_VOX
 	bool                  VOX_SWITCH;
-	uint8_t               VOX_LEVEL; // sensitivity and OFF when 0
-	uint8_t				  VOX_DELAY; // vox delay (0-10)
+	uint8_t               VOX_LEVEL;
+	uint8_t               VOX_DELAY;
+	uint16_t              VOX1_THRESHOLD;
+	uint16_t              VOX0_THRESHOLD;
+#endif
 	#ifdef ENABLE_VOICE
 		VOICE_Prompt_t    VOICE_PROMPT;
 	#endif
@@ -186,11 +188,7 @@ typedef struct {
 	uint8_t               SCANLIST_PRIORITY_CH1[2];
 	uint8_t               SCANLIST_PRIORITY_CH2[2];
 
-	uint8_t               field29_0x26;
-	uint8_t               field30_0x27;
 	
-	uint8_t               field37_0x32;
-	uint8_t               field38_0x33;
 
 	bool                  AUTO_KEYPAD_LOCK;
 	#if defined(ENABLE_ALARM) || defined(ENABLE_TX1750)
@@ -202,6 +200,7 @@ typedef struct {
 	uint8_t               KEY_1_LONG_PRESS_ACTION;
 	uint8_t               KEY_2_SHORT_PRESS_ACTION;
 	uint8_t               KEY_2_LONG_PRESS_ACTION;
+	uint8_t               KEY_M_LONG_PRESS_ACTION;  // keep the 5 keys together, in menu order
 	uint8_t               MIC_SENSITIVITY;
 	uint8_t               MIC_SENSITIVITY_TUNING;
 	uint8_t               CHAN_1_CALL;
@@ -212,13 +211,9 @@ typedef struct {
 #endif
 	char                  DTMF_UP_CODE[16];
 
-	uint8_t               field57_0x6c;
-	uint8_t               field58_0x6d;
 
 	char                  DTMF_DOWN_CODE[16];
 
-	uint8_t               field60_0x7e;
-	uint8_t               field61_0x7f;
 
 #ifdef ENABLE_DTMF_CALLING
 	char                  DTMF_SEPARATE_CODE;
@@ -242,7 +237,6 @@ typedef struct {
 	uint8_t               VOLUME_GAIN;
 	uint8_t               DAC_GAIN;
 
-	VFO_Info_t            VfoInfo[2];
 #ifdef ENABLE_PWRON_PASSWORD
 	uint32_t              POWER_ON_PASSWORD;
 	uint8_t				  PASSWORD_WRONG_ATTEMPTS;
@@ -254,14 +248,8 @@ typedef struct {
 #ifdef ENABLE_MESSENGER
 	MessengerConfig       MESSENGER_CONFIG;
 #endif
-	uint16_t              VOX1_THRESHOLD;
-	uint16_t              VOX0_THRESHOLD;
 
-	uint8_t               field77_0x95;
-	uint8_t               field78_0x96;
-	uint8_t               field79_0x97;
 
-	uint8_t 			  KEY_M_LONG_PRESS_ACTION;
 	uint8_t               BACKLIGHT_MIN;
 #ifdef ENABLE_BLMIN_TMP_OFF
 	BLMIN_STAT_t		  BACKLIGHT_MIN_STAT;
@@ -270,7 +258,21 @@ typedef struct {
 	BATTERY_Type_t		  BATTERY_TYPE;
 	uint32_t              RX_OFFSET;
 	uint8_t				  RX_AGC;
-	uint16_t              SQL_TONE;
+	uint8_t               SQL_TONE;
+
+	// the gSetting_xxx of misc.h
+	uint8_t               SET_F_LOCK;
+	bool                  SET_350TX;
+	bool                  SET_200TX;
+	bool                  SET_500TX;
+	bool                  SET_350EN;
+	bool                  SET_ScrambleEnable;
+	bool                  SET_live_DTMF_decoder;
+	uint8_t               SET_battery_text;
+	uint8_t               SET_backlight_on_tx_rx;
+
+	// must stay last: the offsets of the settings above have to fit in 8 bits
+	VFO_Info_t            VfoInfo[2];
 } EEPROM_Config_t;
 
 extern EEPROM_Config_t gEeprom;

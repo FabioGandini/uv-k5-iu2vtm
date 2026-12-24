@@ -1396,7 +1396,7 @@ void APP_TimeSlice500ms(void)
 		!(gScreenToDisplay == DISPLAY_MENU && (UI_MENU_GetCurrentMenuId() == MENU_ABR || UI_MENU_GetCurrentMenuId() == MENU_ABR_MAX)) 
 		) 
 	{	if (--gBacklightCountdown == 0)
-				if (gEeprom.BACKLIGHT_TIME < (ARRAY_SIZE(gSubMenu_BACKLIGHT) - 1)) // backlight is not set to be always on
+				if (gEeprom.BACKLIGHT_TIME < BACKLIGHT_TIME_MAX) // backlight is not set to be always on
 					BACKLIGHT_TurnOff();   // turn backlight off
 	}
 

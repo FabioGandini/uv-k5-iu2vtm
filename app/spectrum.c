@@ -901,9 +901,9 @@ static void DrawF(uint32_t f) {
     UI_PrintStringSmall(String, 1, 127, 0);
   }
 #endif
-  sprintf(String, "%3s", gModulationStr[settings.modulationType]);
+  sprintf(String, "%3s", STR_Pick(gModulationStr, settings.modulationType));
   GUI_DisplaySmallest(String, 116, 1, false, true);
-  sprintf(String, "%s", bwNames[settings.listenBw]);
+  sprintf(String, "%s", STR_Pick(bwNames, settings.listenBw));
   GUI_DisplaySmallest(String, 108, 7, false, true);
 }
 #ifdef ENABLE_SPECTRUM_SHOW_CHANNEL_NAME

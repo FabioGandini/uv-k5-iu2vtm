@@ -600,7 +600,7 @@ void UI_DisplayMain(void)
 				break;
 			}
 			default:
-				s = gModulationStr[mod];
+				s = STR_Pick(gModulationStr, mod);
 			break;
 		}		
 		UI_PrintStringSmall(s, LCD_WIDTH + 24, 0, line + 1);
@@ -628,7 +628,7 @@ void UI_DisplayMain(void)
 			UI_PrintStringSmall("R", LCD_WIDTH + 62, 0, line + 1);
 
 		{	// show the narrow band symbol
-			UI_PrintStringSmall(bwNames[gEeprom.VfoInfo[vfo_num].CHANNEL_BANDWIDTH], LCD_WIDTH + 70, 0, line + 1);
+			UI_PrintStringSmall(STR_Pick(bwNames, gEeprom.VfoInfo[vfo_num].CHANNEL_BANDWIDTH), LCD_WIDTH + 70, 0, line + 1);
 		}
 
 #ifdef ENABLE_DTMF_CALLING

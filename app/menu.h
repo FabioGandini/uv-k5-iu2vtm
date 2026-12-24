@@ -22,11 +22,7 @@
 
 #include "driver/keyboard.h"
 
-#ifdef ENABLE_F_CAL_MENU
-	void writeXtalFreqCal(const int32_t value, const bool update_eeprom);
-#endif
-
-int MENU_GetLimits(uint8_t menu_id, int32_t *pMin, int32_t *pMax);
+bool MENU_NeedsConfirmation(uint8_t menu_id);
 void MENU_AcceptSetting(void);
 void MENU_ShowCurrentSetting(void);
 void MENU_StartCssScan(void);

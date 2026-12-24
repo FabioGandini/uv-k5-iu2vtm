@@ -17,6 +17,7 @@
  *     limitations under the License.
  */
 
+#include "audio.h"
 #include "battery.h"
 #include "driver/backlight.h"
 #include "driver/st7565.h"
@@ -187,7 +188,7 @@ void BATTERY_TimeSlice500ms(void)
 
 					ST7565_HardwareReset();
 
-					if (gEeprom.BACKLIGHT_TIME < (ARRAY_SIZE(gSubMenu_BACKLIGHT) - 1))
+					if (gEeprom.BACKLIGHT_TIME < BACKLIGHT_TIME_MAX)
 						BACKLIGHT_TurnOff();  // turn the backlight off
 				}
 #ifdef ENABLE_VOICE

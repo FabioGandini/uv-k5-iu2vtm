@@ -74,6 +74,13 @@ extern bool gRxIdleMode;
 void     BK4819_Init(void);
 uint16_t BK4819_ReadRegister(BK4819_REGISTER_t Register);
 void     BK4819_WriteRegister(BK4819_REGISTER_t Register, uint16_t Data);
+
+// constant register sequences: 4 bytes each instead of the 12 of a call
+typedef struct {
+	uint16_t reg;
+	uint16_t val;
+} BK4819_RegValue_t;
+void     BK4819_WriteTable(const BK4819_RegValue_t *p, unsigned int n);
 void     BK4819_SetRegValue(RegisterSpec s, uint16_t v);
 void     BK4819_WriteU8(uint8_t Data);
 void     BK4819_WriteU16(uint16_t Data);
