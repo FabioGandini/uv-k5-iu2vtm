@@ -28,147 +28,182 @@
 #endif
 #include "action.h"
 
-struct FrequencyBandInfo {
-    uint32_t lower;
-    uint32_t upper;
-    uint32_t middle;
-};
-
-bool gTailFound;
-bool isBlacklistApplied;
-
 #define F_MAX frequencyBandTable[ARRAY_SIZE(frequencyBandTable) - 1].upper
 
 #ifdef ENABLE_SPECTRUM_CHANNEL_SCAN
-  Mode appMode;
   //Idea - make this user adjustable to compensate for different antennas, frontends, conditions
   #define UHF_NOISE_FLOOR 40
   #define MAX_ATTENUATION 160
   #define ATTENUATE_STEP  10
-  bool    isNormalizationApplied;
-  bool    isAttenuationApplied;
-  uint8_t  gainOffset[129];
-  uint8_t  attenuationOffset[129];
-  uint8_t scanChannel[MR_CHANNEL_LAST+3];
-  uint8_t scanChannelsCount;
   void ToggleScanList();
   void AutoAdjustResolution();
   void ToggleNormalizeRssi(bool on);
   void Attenuate(uint8_t amount);
 #endif
 
-const uint16_t RSSI_MAX_VALUE = 65535;
-
-#define SQUELCH_OFF_DELAY 10
-
-static uint16_t R30, R37, R3D, R43, R47, R48, R7E, R02, R3F;
-static uint32_t initialFreq;
-static char String[32];
-
 #ifdef ENABLE_SPECTRUM_SHOW_CHANNEL_NAME
-  uint32_t lastPeakFrequency;
-  bool     isKnownChannel = false;
-  int      channel;
-  int      latestChannel;
-  char     channelName[12];
-  char     rxChannelName[12];
-  ModulationMode_t  channelModulation;
-  BK4819_FilterBandwidth_t channelBandwidth;
   void     LoadValidMemoryChannels(int latestScanListNumber);
 #endif
 
-bool isInitialized = false;
-bool isListening = true;
-bool monitorMode = false;
-bool redrawStatus = true;
-bool redrawScreen = false;
-bool newScanStart = true;
-bool preventKeypress = true;
-bool audioState = true;
-uint8_t waitingForScanListNumber = 0;
+#define RSSI_MAX_VALUE 65535
 
-State currentState = SPECTRUM, previousState = SPECTRUM;
+#define SQUELCH_OFF_DELAY 10
 
-PeakInfo peak;
-ScanInfo scanInfo;
-KeyboardState kbd = {KEY_INVALID, KEY_INVALID, 0};
-
-#ifdef ENABLE_SCAN_RANGES
+#define HISTORY_SIZE   128
 #define BLACKLIST_SIZE 200
-static uint16_t blacklistFreqs[BLACKLIST_SIZE];
-static uint8_t blacklistFreqsIdx;
-static bool IsBlacklisted(uint16_t idx);
-static uint8_t CurrentScanIndex();
-#endif
 
-char     latestScanListName[12];
+static const uint8_t modulationTypeTuneSteps[] = {100, 50, 10};
 
-const char *bwOptions[] = {"  25k", "12.5k", "6.25k"};
-const char *scanListOptions[] = {"SL1", "SL2", "SL3", "SL4", "SL5", "SL6", 
-  "SL7", "SL8", "SL9", "SL10", "SL11", "SL12", "SL13", "SL14", "SL15", "ALL"};
-const uint8_t modulationTypeTuneSteps[] = {100, 50, 10};
-const uint8_t modTypeReg47Values[] = {1, 7, 5};
+// registers saved when the spectrum starts and restored at the end
+static const uint8_t savedRegs[] = {
+  BK4819_REG_30, BK4819_REG_37, BK4819_REG_3D, BK4819_REG_43, BK4819_REG_47,
+  BK4819_REG_48, BK4819_REG_7E, BK4819_REG_02, BK4819_REG_3F
+};
 
-SpectrumSettings settings = {stepsCount: STEPS_128,
-                             scanStepIndex: S_STEP_25_0kHz,
-                             frequencyChangeStep: 80000,
-                             rssiTriggerLevel: 150,
-                             backlightAlwaysOn: false,
-                             bw: BK4819_FILTER_BW_WIDE,
-                             listenBw: BK4819_FILTER_BW_WIDE,
-                             modulationType: false,
-                             dbMin: -130,
-                             dbMax: -50,
-                             scanList: S_SCAN_LIST_ALL,
-                             scanListEnabled: {0}};
-
-uint32_t fMeasure = 0;
-uint32_t currentFreq, tempFreq;
-uint16_t rssiHistory[128];
-
-uint8_t freqInputIndex = 0;
-uint8_t freqInputDotIndex = 0;
-KEY_Code_t freqInputArr[10];
-char freqInputString[11];
-
-uint8_t menuState = 0;
-uint16_t listenT = 0;
-uint8_t rxChannelDisplayCountdown = 0;
-
-RegisterSpec registerSpecs[] = {
+static const RegisterSpec registerSpecs[] = {
     {},
     {"LNAs", BK4819_REG_13, 8, 0b11,  1},
     {"LNA",  BK4819_REG_13, 5, 0b111, 1},
     {"PGA",  BK4819_REG_13, 0, 0b111, 1},
     {"MIX",  BK4819_REG_13, 3, 0b11,  1},
-    // {"IF", BK4819_REG_3D, 0, 0xFFFF, 0x2aaa},
 };
 
-uint16_t statuslineUpdateTimer = 0;
+// IU2VTM: all the variables in one structure, see globals.h for the reason.
+// The most used bytes are in the first 32.
+static struct {
+  bool     redrawStatus_;
+  bool     redrawScreen_;
+  Mode     appMode_;
+  State    currentState_;
+  State    previousState_;
+  bool     isListening_;
+  bool     monitorMode_;
+  bool     newScanStart_;
+  bool     preventKeypress_;
+  bool     audioState_;
+  bool     isInitialized_;
+  bool     isKnownChannel_;
+  bool     isNormalizationApplied_;
+  bool     isAttenuationApplied_;
+  bool     isBlacklistApplied_;
+  bool     gTailFound_;
+  bool     started_;
+  uint8_t  waitingForScanListNumber_;
+  uint8_t  menuState_;
+  uint8_t  freqInputIndex_;
+  uint8_t  freqInputDotIndex_;
+  uint8_t  rxChannelDisplayCountdown_;
+  uint8_t  scanChannelsCount_;
+  uint8_t  blacklistFreqsIdx_;
+  KeyboardState kbd_;
+  ModulationMode_t         channelModulation_;
+  BK4819_FilterBandwidth_t channelBandwidth_;
+
+  SpectrumSettings settings_;
+  ScanInfo scanInfo_;
+  PeakInfo peak_;
+  uint32_t initialFreq_;
+  uint32_t currentFreq_;
+  uint32_t tempFreq_;
+  uint32_t fMeasure_;
+  uint32_t lastPeakFrequency_;
+  int      channel_;
+  uint16_t listenT_;
+  uint16_t statuslineUpdateTimer_;
+
+  char     channelName_[12];
+  char     rxChannelName_[12];
+  KEY_Code_t freqInputArr_[10];
+  char     freqInputString_[11];
+  uint16_t regs[ARRAY_SIZE(savedRegs)];
+  uint16_t rssiHistory_[HISTORY_SIZE];
+  uint8_t  gainOffset_[HISTORY_SIZE + 1];
+  uint8_t  attenuationOffset_[HISTORY_SIZE + 1];
+  uint8_t  scanChannel_[MR_CHANNEL_LAST+3];
+  uint16_t blacklistFreqs_[BLACKLIST_SIZE];
+} S;
+
+#define redrawStatus               S.redrawStatus_
+#define redrawScreen               S.redrawScreen_
+#define appMode                    S.appMode_
+#define currentState               S.currentState_
+#define previousState              S.previousState_
+#define isListening                S.isListening_
+#define monitorMode                S.monitorMode_
+#define newScanStart               S.newScanStart_
+#define preventKeypress            S.preventKeypress_
+#define audioState                 S.audioState_
+#define isInitialized              S.isInitialized_
+#define isKnownChannel             S.isKnownChannel_
+#define isNormalizationApplied     S.isNormalizationApplied_
+#define isAttenuationApplied       S.isAttenuationApplied_
+#define isBlacklistApplied         S.isBlacklistApplied_
+#define gTailFound                 S.gTailFound_
+#define waitingForScanListNumber   S.waitingForScanListNumber_
+#define menuState                  S.menuState_
+#define freqInputIndex             S.freqInputIndex_
+#define freqInputDotIndex          S.freqInputDotIndex_
+#define rxChannelDisplayCountdown  S.rxChannelDisplayCountdown_
+#define scanChannelsCount          S.scanChannelsCount_
+#define blacklistFreqsIdx          S.blacklistFreqsIdx_
+#define kbd                        S.kbd_
+#define channelModulation          S.channelModulation_
+#define channelBandwidth           S.channelBandwidth_
+#define settings                   S.settings_
+#define scanInfo                   S.scanInfo_
+#define peak                       S.peak_
+#define initialFreq                S.initialFreq_
+#define currentFreq                S.currentFreq_
+#define tempFreq                   S.tempFreq_
+#define fMeasure                   S.fMeasure_
+#define lastPeakFrequency          S.lastPeakFrequency_
+#define channel                    S.channel_
+#define listenT                    S.listenT_
+#define statuslineUpdateTimer      S.statuslineUpdateTimer_
+#define channelName                S.channelName_
+#define rxChannelName              S.rxChannelName_
+#define freqInputArr               S.freqInputArr_
+#define freqInputString            S.freqInputString_
+#define rssiHistory                S.rssiHistory_
+#define gainOffset                 S.gainOffset_
+#define attenuationOffset          S.attenuationOffset_
+#define scanChannel                S.scanChannel_
+#define blacklistFreqs             S.blacklistFreqs_
+
+#ifdef ENABLE_SCAN_RANGES
+static bool IsBlacklisted(uint16_t idx);
+static uint8_t CurrentScanIndex();
+#endif
 
 static void RelaunchScan();
 static void CheckIfTailFound();
 static void ResetInterrupts();
 
 static uint16_t GetRegMenuValue(uint8_t st) {
-  RegisterSpec s = registerSpecs[st];
-  return (BK4819_ReadRegister(s.num) >> s.offset) & s.mask;
+  const RegisterSpec *s = &registerSpecs[st];
+  return (BK4819_ReadRegister(s->num) >> s->offset) & s->mask;
+}
+
+// small text in the frame buffer
+static void PrintAt(uint8_t x, uint8_t y, const char *fmt, ...) {
+  char    str[24];
+  va_list va;
+  va_start(va, fmt);
+  vsnprintf(str, sizeof(str), fmt, va);
+  va_end(va);
+  GUI_DisplaySmallest(str, x, y, false, true);
 }
 
 static void SetRegMenuValue(uint8_t st, bool add) {
   uint16_t v = GetRegMenuValue(st);
-  RegisterSpec s = registerSpecs[st];
+  const RegisterSpec *s = &registerSpecs[st];
 
-  uint16_t reg = BK4819_ReadRegister(s.num);
-  if (add && v <= s.mask - s.inc) {
-    v += s.inc;
-  } else if (!add && v >= 0 + s.inc) {
-    v -= s.inc;
+  if (add && v <= s->mask - s->inc) {
+    v += s->inc;
+  } else if (!add && v >= s->inc) {
+    v -= s->inc;
   }
-  // TODO: use max value for bits count in max value, or reset by additional
-  // mask in spec
-  reg &= ~(s.mask << s.offset);
-  BK4819_WriteRegister(s.num, reg | (v << s.offset));
+  BK4819_SetRegValue(*s, v);
   redrawScreen = true;
 }
 
@@ -206,28 +241,13 @@ static void ToggleAFBit(bool on) {
 }
 
 static void BackupRegisters() {
-  R30 = BK4819_ReadRegister(BK4819_REG_30);
-  R37 = BK4819_ReadRegister(BK4819_REG_37);
-  R3D = BK4819_ReadRegister(BK4819_REG_3D);
-  R43 = BK4819_ReadRegister(BK4819_REG_43);
-  R47 = BK4819_ReadRegister(BK4819_REG_47);
-  R48 = BK4819_ReadRegister(BK4819_REG_48);
-  R7E = BK4819_ReadRegister(BK4819_REG_7E);
-  R02 = BK4819_ReadRegister(BK4819_REG_02);
-  R3F = BK4819_ReadRegister(BK4819_REG_3F);
+  for (unsigned int i = 0; i < ARRAY_SIZE(savedRegs); i++)
+    S.regs[i] = BK4819_ReadRegister(savedRegs[i]);
 }
 
 static void RestoreRegisters() {
-  BK4819_WriteRegister(BK4819_REG_30, R30);
-  BK4819_WriteRegister(BK4819_REG_37, R37);
-  BK4819_WriteRegister(BK4819_REG_3D, R3D);
-  BK4819_WriteRegister(BK4819_REG_43, R43);
-  BK4819_WriteRegister(BK4819_REG_47, R47);
-  BK4819_WriteRegister(BK4819_REG_48, R48);
-  BK4819_WriteRegister(BK4819_REG_7E, R7E);
-  BK4819_WriteRegister(BK4819_REG_02, R02);
-  BK4819_WriteRegister(BK4819_REG_3F, R3F);
-
+  for (unsigned int i = 0; i < ARRAY_SIZE(savedRegs); i++)
+    BK4819_WriteRegister(savedRegs[i], S.regs[i]);
 }
 
 static void ToggleAFDAC(bool on) {
@@ -770,7 +790,8 @@ static void Blacklist() {
   blacklistFreqs[blacklistFreqsIdx++ % ARRAY_SIZE(blacklistFreqs)] = peak.i;
   rssiHistory[CurrentScanIndex()] = RSSI_MAX_VALUE;
 #endif
-  rssiHistory[peak.i] = RSSI_MAX_VALUE;
+  if (peak.i < HISTORY_SIZE)  // more steps than this in the scan range mode
+    rssiHistory[peak.i] = RSSI_MAX_VALUE;
   isBlacklistApplied = true;
   ResetPeak();
   ToggleRX(false);
@@ -829,39 +850,27 @@ static void DrawSpectrum() {
 }
 
 static void DrawStatus() {
-#ifdef SPECTRUM_EXTRA_VALUES
-  sprintf(String, "%d/%d P:%d T:%d", settings.dbMin, settings.dbMax,
-          Rssi2DBm(peak.rssi), Rssi2DBm(settings.rssiTriggerLevel));
-#else
-  sprintf(String, "%d/%d", settings.dbMin, settings.dbMax);
-#endif
-  GUI_DisplaySmallest(String, 0, 1, true, true);
+  char str[20];
+
+  sprintf(str, "%d/%d", settings.dbMin, settings.dbMax);
+  GUI_DisplaySmallest(str, 0, 1, true, true);
 
   // display scanlists
   if(appMode==CHANNEL_MODE) {
-    switch(waitingForScanListNumber) {
-      case 2:
-        sprintf(String, "SL ===============");
-        break;      
-      case 1:
-        sprintf(String, "SL _______________");
-        break;
-      default:
-        sprintf(String, "SL                ");
-        break;
-    }
+    // waitingForScanListNumber: 0 = no, 1 = toggle a list, 2 = only one list
+    bool show = waitingForScanListNumber != 0;
 
-    char Number[2];
-    bool slEnabled = false;
-    for (int i = 1; i <= 15; i++) {
+    strcpy(str, "SL ");
+    for (unsigned int i = 1; i <= 15; i++) {
+      str[i+2] = " _="[waitingForScanListNumber];
       if (settings.scanListEnabled[i-1]) {
-        slEnabled = true;
-        sprintf(Number, "%d", i % 10);
-        String[i+2] = Number[0];
+        show = true;
+        str[i+2] = '0' + i % 10;
       }
     }
-    if (slEnabled || waitingForScanListNumber)
-      GUI_DisplaySmallest(String, 42, 1, true, true);
+    str[18] = '\0';
+    if (show)
+      GUI_DisplaySmallest(str, 42, 1, true, true);
   }
 
   BOARD_ADC_GetBatteryInfo(&gBatteryVoltages[gBatteryCheckCounter++ % 4]);
@@ -889,22 +898,19 @@ static void DrawStatus() {
 }
 
 static void DrawF(uint32_t f) {
-  sprintf(String, "%u.%05u", f / 100000, f % 100000);
-  UI_PrintStringSmall(String, 1, 127, 1);
+  char str[16];
 
-#if ENABLE_SPECTRUM_SHOW_CHANNEL_NAME
-  if (rxChannelName[0] != '\0') {
-    sprintf(String, "%s", rxChannelName);
-      UI_PrintStringSmallBold(String, 1, 127, 0);
-  } else if (isKnownChannel) {
-    sprintf(String, "%s", channelName);
-    UI_PrintStringSmall(String, 1, 127, 0);
-  }
+  sprintf(str, "%u.%05u", f / 100000, f % 100000);
+  UI_PrintStringSmall(str, 1, 127, 1);
+
+#ifdef ENABLE_SPECTRUM_SHOW_CHANNEL_NAME
+  if (rxChannelName[0] != '\0')
+    UI_PrintStringSmallBold(rxChannelName, 1, 127, 0);
+  else if (isKnownChannel)
+    UI_PrintStringSmall(channelName, 1, 127, 0);
 #endif
-  sprintf(String, "%3s", STR_Pick(gModulationStr, settings.modulationType));
-  GUI_DisplaySmallest(String, 116, 1, false, true);
-  sprintf(String, "%s", STR_Pick(bwNames, settings.listenBw));
-  GUI_DisplaySmallest(String, 108, 7, false, true);
+  PrintAt(116, 1, "%3s", STR_Pick(gModulationStr, settings.modulationType));
+  PrintAt(108, 7, "%s", STR_Pick(bwNames, settings.listenBw));
 }
 #ifdef ENABLE_SPECTRUM_SHOW_CHANNEL_NAME
   void LookupChannelInfo() {
@@ -957,53 +963,31 @@ void LookupChannelModulation() {
 static void DrawNums() {
 
   if (currentState == SPECTRUM) {
-    if(isNormalizationApplied){
-      sprintf(String, "N(%ux)", GetStepsCount());
-    }
-    else {
-      sprintf(String, "%ux", GetStepsCount());
-    }
-    GUI_DisplaySmallest(String, 0, 1, false, true);
+    PrintAt(0, 1, isNormalizationApplied ? "N(%ux)" : "%ux", GetStepsCount());
 
     if (appMode==CHANNEL_MODE)
-    {
-      sprintf(String, "M%i", channel+1);
-      GUI_DisplaySmallest(String, 0, 7, false, true);
-    }
+      PrintAt(0, 7, "M%i", channel+1);
     else
-    {
-      sprintf(String, "%u.%02uk", GetScanStep() / 100, GetScanStep() % 100);
-      GUI_DisplaySmallest(String, 0, 7, false, true);
-    }
-
+      PrintAt(0, 7, "%u.%02uk", GetScanStep() / 100, GetScanStep() % 100);
   }
 
-  if (appMode==CHANNEL_MODE) 
+  if (appMode==CHANNEL_MODE)
   {
-    sprintf(String, "M:%d", scanChannel[0]+1);
-    GUI_DisplaySmallest(String, 0, 49, false, true);
-
-    sprintf(String, "M:%d", scanChannel[GetStepsCount()-1]+1);
-    GUI_DisplaySmallest(String, 108, 49, false, true);
+    PrintAt(0, 49, "M:%d", scanChannel[0]+1);
+    // no channels in the enabled lists: don't read before the array
+    PrintAt(108, 49, "M:%d", scanChannel[scanChannelsCount ? scanChannelsCount-1 : 0]+1);
   }
   else
   {
-    sprintf(String, "%u.%05u", GetFStart() / 100000, GetFStart() % 100000);
-    GUI_DisplaySmallest(String, 0, 49, false, true);
-
-    sprintf(String, "%u.%05u", GetFEnd() / 100000, GetFEnd() % 100000);
-    GUI_DisplaySmallest(String, 93, 49, false, true);
+    PrintAt(0, 49, "%u.%05u", GetFStart() / 100000, GetFStart() % 100000);
+    PrintAt(93, 49, "%u.%05u", GetFEnd() / 100000, GetFEnd() % 100000);
   }
 
-  if(isAttenuationApplied){
-    sprintf(String, "ATT");
-    GUI_DisplaySmallest(String, 52, 49, false, true);
-  }
+  if(isAttenuationApplied)
+    PrintAt(52, 49, "ATT");
 
-  if(isBlacklistApplied){
-    sprintf(String, "BL");
-    GUI_DisplaySmallest(String, 67, 49, false, true);
-  }
+  if(isBlacklistApplied)
+    PrintAt(67, 49, "BL");
 }
 
 static void DrawRssiTriggerLevel() {
@@ -1346,47 +1330,25 @@ static void RenderStill() {
   sLevelAttributes sLevelAtt;
   sLevelAtt = GetSLevelAttributes(scanInfo.rssi, fMeasure);
 
-  if(sLevelAtt.over > 0)
-  {
-    sprintf(String, "S%2d+%2d", sLevelAtt.sLevel, sLevelAtt.over);
-  }
-  else
-  {
-    sprintf(String, "S%2d", sLevelAtt.sLevel);
-  }
-
-  GUI_DisplaySmallest(String, 4, 25, false, true);
-  sprintf(String, "%d dBm", sLevelAtt.dBmRssi);
-  GUI_DisplaySmallest(String, 40, 25, false, true);
+  PrintAt(4, 25, (sLevelAtt.over > 0) ? "S%2d+%2d" : "S%2d", sLevelAtt.sLevel, sLevelAtt.over);
+  PrintAt(40, 25, "%d dBm", sLevelAtt.dBmRssi);
 
   if (!monitorMode) {
     uint8_t x = Rssi2PX(settings.rssiTriggerLevel, 0, 121);
     gFrameBuffer[2][METER_PAD_LEFT + x] = 0b11111111;
   }
 
-  const uint8_t PAD_LEFT = 4;
-  const uint8_t CELL_WIDTH = 30;
-  uint8_t offset = PAD_LEFT;
-  uint8_t row = 4;
-
-  for (int i = 0, idx = 1; idx <= 4; ++i, ++idx) {
-    if (idx == 5) {
-      row += 2;
-      i = 0;
-    }
-    offset = PAD_LEFT + i * CELL_WIDTH;
+  // gain registers
+  for (unsigned int idx = 1; idx <= 4; ++idx) {
+    const uint8_t x = 4 + (idx - 1) * 30;
+    char str[8];
     if (menuState == idx) {
-      for (int j = 0; j < CELL_WIDTH; ++j) {
-        gFrameBuffer[row][j + offset] = 0xFF;
-        gFrameBuffer[row + 1][j + offset] = 0xFF;
-      }
+      memset(gFrameBuffer[4] + x, 0xFF, 30);
+      memset(gFrameBuffer[5] + x, 0xFF, 30);
     }
-    sprintf(String, "%s", registerSpecs[idx].name);
-    GUI_DisplaySmallest(String, offset + 2, row * 8 + 2, false,
-                        menuState != idx);
-    sprintf(String, "%u", GetRegMenuValue(idx));
-    GUI_DisplaySmallest(String, offset + 2, (row + 1) * 8 + 1, false,
-                        menuState != idx);
+    GUI_DisplaySmallest(registerSpecs[idx].name, x + 2, 4 * 8 + 2, false, menuState != idx);
+    sprintf(str, "%u", GetRegMenuValue(idx));
+    GUI_DisplaySmallest(str, x + 2, 5 * 8 + 1, false, menuState != idx);
   }
 }
 
@@ -1469,7 +1431,7 @@ static void NextScanStep() {
       scanInfo.f += scanInfo.scanStep;
     }
     
-  #elif
+  #else
     ++scanInfo.i;
     scanInfo.f += scanInfo.scanStep;
   #endif
@@ -1594,7 +1556,6 @@ static void Tick() {
     }
   }
   if (redrawStatus || ++statuslineUpdateTimer > 4096) {
-    latestScanListName[0] = '\0';
     RenderStatus();
     redrawStatus = false;
     statuslineUpdateTimer = 0;
@@ -1607,12 +1568,21 @@ static void Tick() {
 
 #ifdef ENABLE_SPECTRUM_CHANNEL_SCAN
 void APP_RunSpectrum(Mode mode) {
+  if (!S.started_) {  // first time: the settings not zero
+    S.started_ = true;
+    settings.scanStepIndex = S_STEP_25_0kHz;
+    settings.rssiTriggerLevel = 150;
+    settings.dbMin = -130;
+    settings.dbMax = -50;
+    audioState = true;
+    kbd.current = kbd.prev = KEY_INVALID;
+  }
   // reset modifiers if we launched in a different then previous mode
   if(appMode!=mode){
     ResetModifiers();
   }
   appMode = mode;
-#elif
+#else
 void APP_RunSpectrum() {
 #endif
   #ifdef ENABLE_SPECTRUM_CHANNEL_SCAN
@@ -1656,7 +1626,7 @@ void APP_RunSpectrum() {
     RADIO_SetModulation(settings.modulationType = gTxVfo->Modulation);
     BK4819_SetFilterBandwidth(settings.listenBw = gTxVfo->CHANNEL_BANDWIDTH, false);
     settings.scanStepIndex = GetScanStepFromStepFrequency(gTxVfo->StepFrequency);
-  #elif
+  #else
     RADIO_SetModulation(settings.modulationType = MODULATION_FM);
     BK4819_SetFilterBandwidth(settings.listenBw = BK4819_FILTER_BW_WIDE, false);
   #endif

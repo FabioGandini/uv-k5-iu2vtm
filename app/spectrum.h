@@ -41,10 +41,6 @@
 
 static const uint8_t DrawingEndY = 40;
 
-static const uint8_t U8RssiMap[] = {
-    121, 115, 109, 103, 97, 91, 85, 79, 73, 63,
-};
-
 static const uint16_t scanStepValues[] = {
     1,   10,  50,  100,
 
@@ -155,15 +151,12 @@ typedef struct SpectrumSettings {
   uint32_t frequencyChangeStep;  
   StepsCount stepsCount;
   ScanStep scanStepIndex;
-  uint16_t scanDelay;
   uint16_t rssiTriggerLevel;
-  BK4819_FilterBandwidth_t bw;
   BK4819_FilterBandwidth_t listenBw;
   int dbMin;
   int dbMax;  
   ModulationMode_t modulationType;
   bool backlightAlwaysOn;
-  int scanList;
   bool scanListEnabled[15];
 } SpectrumSettings;
 
@@ -189,7 +182,7 @@ typedef struct PeakInfo {
 } PeakInfo;
 #ifdef ENABLE_SPECTRUM_CHANNEL_SCAN
 void APP_RunSpectrum(Mode mode);
-#elif
+#else
 void APP_RunSpectrum(void);
 #endif
 
