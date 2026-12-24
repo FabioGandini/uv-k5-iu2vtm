@@ -32,9 +32,19 @@
 #include "ui/inputbox.h"
 #include "ui/ui.h"
 
+#define MSG_COLUMNS 18
+#define MSG_ROWS    4
+
+// display lines taken by a message
+static uint8_t MSG_Rows(const char *msg) {
+	return (msg[0] == 0) ? 0 : (strlen(msg) > MSG_COLUMNS) ? 2 : 1;
+}
+
+// same look as the K1
 void UI_DisplayMSG(void) {
-	
-	char String[PAYLOAD_LENGTH + 2];
+	char    line[MSG_COLUMNS + 2];
+	int8_t  row, idx;
+	uint8_t rows = 0;
 
 	memset(gFrameBuffer, 0, sizeof(gFrameBuffer));
 
@@ -42,23 +52,32 @@ void UI_DisplayMSG(void) {
 	UI_DrawDottedLineH(2, 26, 3, 2);
 	UI_DrawDottedLineH(100, 126, 3, 2);
 
-	// received / sent messages
-	for (unsigned int i = 0; i < 4; ++i)
-		GUI_DisplaySmallest(rxMessage[i], 2, 8 + i * 7, false, true);
+	// received / sent messages, from the bottom up. A message longer than the display
+	// goes on in a second line. If they are not all visible, DOWN shows the older ones
+	// (gMsgScroll = newest messages skipped) and after the oldest it is back to the newest.
+	for (idx = 0; idx <= (int8_t)ARRAY_SIZE(rxMessage) - gMsgScroll; idx++)
+		if (idx < (int8_t)ARRAY_SIZE(rxMessage))
+			rows += MSG_Rows(rxMessage[idx]);
+	if (rows <= MSG_ROWS)
+		gMsgScroll = 0;
 
-	// keyboard type and message being written
-	UI_DrawDottedLineH(14, 126, 40, 4);
-	for (unsigned int i = 36; i <= 44; i++)
-	{	// box
-		PutPixel(2, i, true);
-		PutPixel(10, i, true);
-		PutPixel(i - 34, 36, true);
-		PutPixel(i - 34, 44, true);
-	}
-	GUI_DisplaySmallest((keyboardType == NUMERIC) ? "2" : (keyboardType == UPPERCASE) ? "B" : "b", 5, 38, false, true);
+	row = MSG_ROWS;
+	for (idx = ARRAY_SIZE(rxMessage) - 1 - gMsgScroll; idx >= 0; idx--)
+		for (uint8_t part = MSG_Rows(rxMessage[idx]); part-- > 0 && row > 0; row--) {
+			snprintf(line, MSG_COLUMNS + 1, part ? "  %s" : "%s", rxMessage[idx] + part * MSG_COLUMNS);
+			UI_PrintStringSmall(line, 1, 0, row);
+		}
 
-	sprintf(String, "%s_", cMessage);
-	GUI_DisplaySmallest(String, 5, 48, false, true);
+	if (gMsgScroll > 0)
+		GUI_DisplaySmallest("^", 123, 9, false, true);
+
+	// keyboard type and message being written (its end, so the cursor stays in view)
+	UI_DrawDottedLineH(0, 127, 40, 2);
+	GUI_DisplaySmallest((keyboardType == NUMERIC) ? "2" : (keyboardType == UPPERCASE) ? "B" : "b", 3, 50, false, true);
+
+	rows = strlen(cMessage);
+	snprintf(line, sizeof(line), "%s_", cMessage + ((rows > 15) ? rows - 15 : 0));
+	UI_PrintStringSmall(line, 12, 0, 6);
 
 	ST7565_BlitFullScreen();
 }

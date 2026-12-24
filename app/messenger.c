@@ -53,6 +53,7 @@ const uint8_t MAX_MSG_LENGTH = PAYLOAD_LENGTH - 1;
 char cMessage[PAYLOAD_LENGTH];
 char lastcMessage[PAYLOAD_LENGTH];
 char rxMessage[4][PAYLOAD_LENGTH + 2];
+uint8_t gMsgScroll;     // newest messages skipped on the display
 unsigned char cIndex = 0;
 unsigned char prevKey = 0, prevLetter = 0;
 
@@ -186,6 +187,7 @@ void MSG_EnableRX(const bool enable) {
 
 // scroll the message list and clear the last line
 static void moveUP(void) {
+	gMsgScroll = 0;
 	memmove(rxMessage[0], rxMessage[1], sizeof(rxMessage) - sizeof(rxMessage[0]));
 	memset(rxMessage[3], 0, sizeof(rxMessage[3]));
 }
@@ -618,8 +620,11 @@ void  MSG_ProcessKeys(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld) {
 				memcpy(cMessage, lastcMessage, PAYLOAD_LENGTH);
 				cIndex = strlen(cMessage);
 				break;
-			/*case KEY_DOWN:
-				break;*/
+			case KEY_DOWN:
+				// older messages, when they are not all on the display
+				gMsgScroll++;       // UI_DisplayMSG goes back to 0 after the oldest
+				gUpdateDisplay = true;
+				break;
 			case KEY_MENU:
 				// Send message
 				MSG_Send(cMessage);
