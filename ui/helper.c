@@ -218,3 +218,93 @@ void GUI_DisplaySmallest(const char *pString, uint8_t x, uint8_t y, bool statusb
 					PutPixelTo(line, y + j, fill);
 	}
 }
+
+// up to 24 pixels of a column at any height: added to the display or inverted
+void UI_DrawColumn(unsigned int x, unsigned int y, uint32_t bits, bool invert)
+{
+	if (x >= LCD_WIDTH)
+		return;
+	bits <<= y & 7u;
+	for (y >>= 3; bits != 0 && y < ARRAY_SIZE(gFrameBuffer); y++, bits >>= 8)
+	{
+		if (invert)
+			gFrameBuffer[y][x] ^= (uint8_t)bits;
+		else
+			gFrameBuffer[y][x] |= (uint8_t)bits;
+	}
+}
+
+// text in the font of the channel names, returns the x after it (x >= LCD_WIDTH: only measure).
+// Digits all take the same width. Bold: the horizontal strokes too are 2 pixels thick
+unsigned int UI_PrintName(const char *s, unsigned int x, unsigned int y, unsigned int gap, bool bold)
+{
+	for (; *s; s++)
+	{
+		const unsigned int index = (uint8_t)*s - '!';
+		const bool         digit = *s >= '0' && *s <= '9';
+		if (index >= 94)
+		{
+			x += 5;
+			continue;
+		}
+		const uint16_t *p = gFontName;
+		unsigned int    w = 0;
+		for (unsigned int i = 0; i <= index; i++)
+		{
+			p += w;
+			w  = (gFontNameWidth[i / 2] >> ((i & 1u) * 4)) & 15u;
+		}
+		const unsigned int cell = digit ? 6 : w;
+		for (unsigned int i = 0; i < w; i++)
+		{
+			unsigned int v = p[i];
+			if (bold)
+			{
+				if (*s == 'g' || *s == 'p' || *s == 'q' || *s == 'y')       // 1 pixel higher
+					v |= (v & 0x0004u) << 1 | (v & 0x0500u) >> 1;
+				else
+				if (digit || (*s >= 'A' && *s <= 'Z') || (*s >= 'a' && *s <= 'z'))
+					v |= (v & 0x0019u) << 1 | (v & 0x0220u) >> 1;
+			}
+			UI_DrawColumn(x + (cell - w) / 2 + i, y, v, false);
+		}
+		x += cell + gap;
+	}
+	return x;
+}
+
+// 5x7 text (digits, capitals, + - . k), returns the x after it (x >= LCD_WIDTH: only measure)
+unsigned int UI_PrintLabel(const char *s, unsigned int x, unsigned int y, bool bold)
+{
+	for (; *s; s++)
+	{
+		unsigned int c = (uint8_t)*s;
+		if (c == ' ')
+		{
+			x += 3;
+			continue;
+		}
+		if (c == '.')
+		{
+			UI_DrawColumn(x,     y, 0x60, false);
+			UI_DrawColumn(x + 1, y, 0x60, false);
+			x += 3;
+			continue;
+		}
+		c = (c >= 'A' && c <= 'Z') ? c - 'A' + 10 : (c == '+') ? 36 : (c == '-') ? 37 : (c == 'k') ? 38 : (c - '0') % 10;
+		for (unsigned int i = 0; i < 5; i++, x++)
+		{
+			UI_DrawColumn(x, y, gFontLabel[c][i], false);
+			if (bold)
+				UI_DrawColumn(x + 1, y, gFontLabel[c][i], false);
+		}
+		x += 1 + bold;
+	}
+	return x;
+}
+
+// the same, ending at 'right'
+void UI_PrintLabelRight(const char *s, unsigned int right, unsigned int y)
+{
+	UI_PrintLabel(s, right + 2 - (UI_PrintLabel(s, LCD_WIDTH, y, false) - LCD_WIDTH), y, false);
+}

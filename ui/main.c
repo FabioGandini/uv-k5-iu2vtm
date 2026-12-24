@@ -26,6 +26,7 @@
 #include "board.h"
 #include "driver/bk4819.h"
 #include "driver/st7565.h"
+#include "font.h"
 #include "external/printf/printf.h"
 #include "functions.h"
 #include "helper/battery.h"
@@ -39,42 +40,43 @@
 
 
 // ***************************************************************************
+//
+// Screen: 3 columns, always in the same place.
+//   0..28   channel number (black box = the VFO that transmits), modulation, power, offset
+//   32..    channel name and frequency, white on black in the VFO that receives
+//   ..125   scan list, bandwidth
+// VFO A above, VFO B below, the signal (or microphone) level between them.
 
-static void DrawSmallAntennaAndBars(uint8_t *p, unsigned int level)
+#define X_CENTER 32
+#define X_RIGHT  125
+
+static uint8_t gBandY = 24;     // row of the level
+
+static bool IsRx(void)
 {
-	if(level>6)
-		level = 6;
-
-	memcpy(p, BITMAP_Antenna, ARRAY_SIZE(BITMAP_Antenna));
-
-	for(uint8_t i = 1; i <= level; i++) {
-		char bar = (0xff << (6-i)) & 0x7F;
-		memset(p + 2 + i*3, bar, 2);
-	}
+	return gCurrentFunction == FUNCTION_RECEIVE ||
+	       gCurrentFunction == FUNCTION_MONITOR ||
+	       gCurrentFunction == FUNCTION_INCOMING;
 }
+
 #if defined ENABLE_AUDIO_BAR || defined ENABLE_RSSI_BAR
 
-static void DrawLevelBar(uint8_t xpos, uint8_t line, uint8_t level)
+// empty the row of the level and draw it: 9 full bars and 4 hollow
+static void DrawLevelBar(const char *label, unsigned int level)
 {
-	const char hollowBar[] = {
-		0b01111111,
-		0b01000001,
-		0b01000001,
-		0b01111111
-	};
-
-	uint8_t *p_line = gFrameBuffer[line];
-	level = MIN(level, 13);
-
-	for(uint8_t i = 0; i < level; i++) {
-		if(i < 9) {
-			for(uint8_t j = 0; j < 4; j++)
-				p_line[xpos + i * 5 + j] = (~(0x7F >> (i+1))) & 0x7F;
-		}
-		else {
-			memcpy(p_line + (xpos + i * 5), &hollowBar, ARRAY_SIZE(hollowBar));
-		}
+	for (unsigned int x = 0; x < LCD_WIDTH; x++)
+	{
+		const unsigned int y = (x < X_CENTER - 3) ? 24 : gBandY;
+		UI_DrawColumn(x, y, 0x7F, false);
+		UI_DrawColumn(x, y, 0x7F, true);
 	}
+
+	UI_PrintLabel(label, 0, 24, true);
+
+	level = MIN(level, 13u);
+	for (unsigned int i = 0; i < level * 4; i++)
+		if ((i & 3u) != 3)
+			UI_DrawColumn(X_CENTER + i, gBandY, (i >= 9 * 4 && (i & 3u) == 1) ? 0x41 : 0x7F, false);
 }
 #endif
 
@@ -102,8 +104,6 @@ void UI_DisplayAudioBar(void)
 	if(gLowBattery && !gLowBatteryConfirmed)
 		return;
 
-	const unsigned int line      = 3;
-
 	if (gCurrentFunction != FUNCTION_TRANSMIT ||
 		gScreenToDisplay != DISPLAY_MAIN
 	#ifdef ENABLE_DTMF_CALLING
@@ -125,10 +125,7 @@ void UI_DisplayAudioBar(void)
 	const unsigned int sqrt_level = MIN(sqrt16(level), 124u);
 	uint8_t bars = 13 * sqrt_level / 124;
 
-	uint8_t *p_line = gFrameBuffer[line];
-	memset(p_line, 0, LCD_WIDTH);
-
-	DrawLevelBar(62, line, bars);
+	DrawLevelBar("TX", bars);
 
 	if (gCurrentFunction == FUNCTION_TRANSMIT)
 		ST7565_BlitFullScreen();
@@ -140,24 +137,8 @@ void UI_DisplayAudioBar(void)
 static void DisplayRSSIBar(const int16_t rssi, const bool now)
 {
 #if defined(ENABLE_RSSI_BAR)
-
 	if (center_line == CENTER_LINE_RSSI) {
-		const unsigned int txt_width    = 7 * 8;                 // 8 text chars
-		const unsigned int bar_x        = 2 + txt_width + 4;     // X coord of bar graph
-
-		const unsigned int line         = 3;
-		uint8_t           *p_line        = gFrameBuffer[line];
-		char               str[16];
-
-		const char plus[] = {
-			0b00011000,
-			0b00011000,
-			0b01111110,
-			0b01111110,
-			0b01111110,
-			0b00011000,
-			0b00011000,
-		};
+		char str[8];
 
 		if (gEeprom.KEY_LOCK && gKeypadLocked > 0)
 			return;     // display is in use
@@ -170,47 +151,15 @@ static void DisplayRSSIBar(const int16_t rssi, const bool now)
 			)
 			return;     // display is in use
 
-		if (now)
-			memset(p_line, 0, LCD_WIDTH);
+		const sLevelAttributes sLevelAtt  = GetSLevelAttributes(rssi, gRxVfo->freq_config_RX.Frequency);
+		const uint8_t          overS9Bars = MIN(sLevelAtt.over/10, 4);
 
-		sLevelAttributes sLevelAtt;
-		
-		sLevelAtt = GetSLevelAttributes(rssi, gRxVfo->freq_config_RX.Frequency);
-		
-		uint8_t overS9Bars = MIN(sLevelAtt.over/10, 4);
-		
-		if(overS9Bars == 0) {
-			sprintf(str, "% 4d S%d", sLevelAtt.dBmRssi, sLevelAtt.sLevel); 
-		}
-		else {
-			sprintf(str, "% 4d  %2d", sLevelAtt.dBmRssi, sLevelAtt.over);
-			memcpy(p_line + 2 + 7*5, &plus, ARRAY_SIZE(plus));
-		}
+		sprintf(str, overS9Bars ? "+%d" : "S%d", overS9Bars ? sLevelAtt.over : sLevelAtt.sLevel);
+		DrawLevelBar(str, sLevelAtt.sLevel + overS9Bars);
 
-		UI_PrintStringSmall(str, 2, 0, line);
-
-		DrawLevelBar(bar_x, line, sLevelAtt.sLevel + overS9Bars);
+		sprintf(str, "%d", sLevelAtt.dBmRssi);
+		UI_PrintLabelRight(str, X_RIGHT, gBandY);
 	}
-#else
-
-	uint8_t Level;
-
-	if (rssi >= gEEPROM_RSSI_CALIB[gRxVfo->Band][3]) {
-		Level = 6;
-	} else if (rssi >= gEEPROM_RSSI_CALIB[gRxVfo->Band][2]) {
-		Level = 4;
-	} else if (rssi >= gEEPROM_RSSI_CALIB[gRxVfo->Band][1]) {
-		Level = 2;
-	} else if (rssi >= gEEPROM_RSSI_CALIB[gRxVfo->Band][0]) {
-		Level = 1;
-	} else {
-		Level = 0;
-	}
-
-	uint8_t *pLine = (gEeprom.RX_VFO == 0)? gFrameBuffer[2] : gFrameBuffer[6];
-	if (now)
-		memset(pLine, 0, 23);
-	DrawSmallAntennaAndBars(pLine, Level);
 #endif
 
 	if (now)
@@ -224,40 +173,47 @@ void UI_UpdateRSSI(const int16_t rssi, const int vfo)
 	
 	// optional larger RSSI dBm, S-point and bar level
 
-	if (gCurrentFunction == FUNCTION_RECEIVE ||
-		gCurrentFunction == FUNCTION_MONITOR ||
-		gCurrentFunction == FUNCTION_INCOMING)
-	{
-		
+	if (IsRx())
 		DisplayRSSIBar(rssi, true);
-	}
-
 }
 
 // ***************************************************************************
 
-// frequency in big digits, the last 2 small. Above 1 GHz in the main font
-static void PrintFrequency(char *String, bool isGigaF, uint8_t line)
+// 14 pixel digits, for a VFO that shows only the frequency. The last 2 small
+static void PrintBigFrequency(const char *s, unsigned int y)
 {
-#ifdef ENABLE_BIG_FREQ
-	if (!isGigaF)
+	unsigned int x = X_CENTER;
+	for (; s[2]; s++)
 	{
-		// show the remaining 2 small frequency digits
-		UI_PrintStringSmall(String + 7, 113, 0, line + 1);
-		String[7] = 0;
-		// show the main large frequency digits
-		UI_DisplayFrequency(String, 32, line, false);
-		return;
+		unsigned int c = *s;
+		if (c == '.')
+		{
+			for (unsigned int i = 0; i < 3; i++)
+				UI_DrawColumn(x++, y, 0x3000, false);
+			continue;
+		}
+		c = (c == '-') ? 10 : c - '0';
+		if (c <= 10)
+			for (unsigned int i = 0; i < 10; i++)
+				UI_DrawColumn(x + 1 + i, y, (gFontBigDigits[c][i] | gFontBigDigits[c][i + 10] << 8) >> 1, false);
+		x += 13;
 	}
-#endif
-	// show the frequency in the main font
-	UI_PrintString(String, 32, 0, line, 8);
+	UI_PrintLabel(s, x + 1, y + 7, false);
+}
+
+// under the name: the last 2 digits only when they are not 0
+static void PrintFrequency(uint32_t frequency, unsigned int y)
+{
+	char s[12];
+	sprintf(s, "%u.%03u", frequency / 100000, (frequency % 100000) / 100);
+	const unsigned int x = UI_PrintName(s, X_CENTER, y, 2, false);
+	sprintf(s, "%02u", frequency % 100);
+	if (frequency % 100)
+		UI_PrintLabel(s, x, y + 3, false);
 }
 
 void UI_DisplayMain(void)
 {
-	const unsigned int line0 = 0;  // text screen line
-	const unsigned int line1 = 4;
 	char               String[22];
 	unsigned int       vfo_num;
 
@@ -282,27 +238,33 @@ void UI_DisplayMain(void)
 							
 	unsigned int activeTxVFO = gRxVfoIsActive ? gEeprom.RX_VFO : gEeprom.TX_VFO;
 
+	const bool rx = IsRx();
+
+	// 1 empty pixel between the level and the white on black VFO
+	gBandY = (rx && gEeprom.RX_VFO == 0) ? 25 : 24;
+
 	for (vfo_num = 0; vfo_num < 2; vfo_num++)
 	{
-		const unsigned int line       = (vfo_num == 0) ? line0 : line1;
-		const bool         isMainVFO   = (vfo_num == gEeprom.TX_VFO);
-		uint8_t           *p_line0    = gFrameBuffer[line + 0];
-		uint8_t           *p_line1    = gFrameBuffer[line + 1];
-		unsigned int       mode       = 0;
+		const unsigned int y         = (vfo_num == 0) ? 1 : 33;
+		const VFO_Info_t  *vfo       = &gEeprom.VfoInfo[vfo_num];
+		const unsigned int channel   = gEeprom.ScreenChannel[vfo_num];
+		const bool         isMainVFO = (vfo_num == gEeprom.TX_VFO);
+		const bool         isActive  = (vfo_num == activeTxVFO);
+		const bool         isTx      = (gCurrentFunction == FUNCTION_TRANSMIT && isActive);
+		const bool         inputting = (gInputBoxIndex > 0 && isMainVFO);
+		unsigned int       x;
 
-		if (activeTxVFO != vfo_num) // this is not active TX VFO
+		if (!isActive)
 		{
 #ifdef ENABLE_SCAN_RANGES
 			if(gScanRangeStart) {
-					UI_PrintString("ScnRng", 5, 0, line, 8);
-					sprintf(String, "%3u.%05u", gScanRangeStart / 100000, gScanRangeStart % 100000);
-					UI_PrintStringSmall(String, 56, 0, line);
-					sprintf(String, "%3u.%05u", gScanRangeStop / 100000, gScanRangeStop % 100000);
-					UI_PrintStringSmall(String, 56, 0, line + 1);
+				UI_PrintLabel("SCAN", 0, y + 3, false);
+				UI_PrintLabel("RNG",  0, y + 15, false);
+				PrintFrequency(gScanRangeStart, y);
+				PrintFrequency(gScanRangeStop, y + 12);
 				continue;
 			}
 #endif
-
 
 			if (
 #ifdef ENABLE_DTMF_CALLING
@@ -331,7 +293,7 @@ void UI_DisplayMain(void)
 				{
 					sprintf(String, ">%s", gDTMF_InputBox);
 				}
-				UI_PrintString(String, 2, 0, 0 + (vfo_num * 3), 8);
+				UI_PrintString(String, 2, 0, vfo_num * 4, 8);
 #ifdef ENABLE_DTMF_CALLING
 				memset(String,  0, sizeof(String));
 				if (!gDTMF_InputMode) {
@@ -346,298 +308,146 @@ void UI_DisplayMain(void)
 						sprintf(String, ">%s", gDTMF_String);
 				}
 
-				UI_PrintString(String, 2, 0, 2 + (vfo_num * 3), 8);
+				UI_PrintString(String, 2, 0, 2 + (vfo_num * 4), 8);
 #endif
 				center_line = CENTER_LINE_IN_USE;
 				continue;
 			}
-
-			// highlight the selected/used VFO with a marker
-			if (isMainVFO)
-				memmove(p_line0 + 0, BITMAP_VFO_Default, sizeof(BITMAP_VFO_Default));
-		}
-		else // active TX VFO
-		{	// highlight the selected/used VFO with a marker
-			if (isMainVFO)
-				memmove(p_line0 + 0, BITMAP_VFO_Default, sizeof(BITMAP_VFO_Default));
-			else
-				memmove(p_line0 + 0, BITMAP_VFO_NotDefault, sizeof(BITMAP_VFO_NotDefault));
 		}
 
-		if (gCurrentFunction == FUNCTION_TRANSMIT)
-		{	// transmitting
+		// ************ left: channel number or band. In a black box the VFO that
+		// transmits, underlined the one that would answer now with the PTT
 
-#ifdef ENABLE_ALARM
-			if (gAlarmState == ALARM_STATE_ALARM)
-				mode = 2;
-			else
-#endif
-			{
-				if (activeTxVFO == vfo_num)
-				{	// show the TX symbol
-					mode = 1;
-#ifdef ENABLE_SMALL_BOLD
-					UI_PrintStringSmallBold("TX", 14, 0, line);
-#else
-					UI_PrintStringSmall("TX", 14, 0, line);
-#endif
-				}
-			}
-		}
-		else
-		{	// receiving .. show the RX symbol
-			mode = 2;
-			if ((gCurrentFunction == FUNCTION_RECEIVE ||
-			     gCurrentFunction == FUNCTION_MONITOR ||
-			     gCurrentFunction == FUNCTION_INCOMING) &&
-			     gEeprom.RX_VFO == vfo_num)
-			{
-#ifdef ENABLE_SMALL_BOLD
-				UI_PrintStringSmallBold("RX", 14, 0, line);
-#else
-				UI_PrintStringSmall("RX", 14, 0, line);
-#endif
-			}
-		}
-
-		if (IS_MR_CHANNEL(gEeprom.ScreenChannel[vfo_num]))
-		{	// channel mode
-			const unsigned int x = 2;
-			const bool inputting = (gInputBoxIndex == 0 || gEeprom.TX_VFO != vfo_num) ? false : true;
-			if (!inputting)
-				sprintf(String, "M%u", gEeprom.ScreenChannel[vfo_num] + 1);
-			else
-				sprintf(String, "M%.3s", INPUTBOX_GetAscii());  // show the input text
-			UI_PrintStringSmall(String, x, 0, line + 1);
-		}
-		else if (IS_FREQ_CHANNEL(gEeprom.ScreenChannel[vfo_num]))
-		{	// frequency mode
-			// show the frequency band number
-			const unsigned int x = 2;
-			char * buf = gEeprom.VfoInfo[vfo_num].pRX->Frequency < 100000000 ? "" : "+";
-			sprintf(String, "F%u%s", 1 + gEeprom.ScreenChannel[vfo_num] - FREQ_CHANNEL_FIRST, buf);
-			UI_PrintStringSmall(String, x, 0, line + 1);
-		}
-#ifdef ENABLE_NOAA
-		else
+		if (IS_MR_CHANNEL(channel))
 		{
-			if (gInputBoxIndex == 0 || gEeprom.TX_VFO != vfo_num)
-			{	// channel number
-				sprintf(String, "N%u", 1 + gEeprom.ScreenChannel[vfo_num] - NOAA_CHANNEL_FIRST);
-			}
+			if (inputting)
+				sprintf(String, "%.3s", INPUTBOX_GetAscii());
 			else
-			{	// user entering channel number
-				sprintf(String, "N%u%u", '0' + gInputBox[0], '0' + gInputBox[1]);
-			}
-			UI_PrintStringSmall(String, 7, 0, line + 1);
+				sprintf(String, "%u", channel + 1);
 		}
-#endif
+		else
+			sprintf(String, "F%u%s", 1 + channel - FREQ_CHANNEL_FIRST, (vfo->pRX->Frequency < 100000000) ? "" : "+");
 
-		// ************
+		x = UI_PrintName(String, LCD_WIDTH, y, 2, false) - LCD_WIDTH - 2;
+		UI_PrintName(String, (x < 27) ? (27 - x) / 2 : 0, y, 2, false);
+
+		if ((gCurrentFunction == FUNCTION_TRANSMIT) ? isActive : isMainVFO)
+		{
+			for (x = 0; x < 27; x++)
+				UI_DrawColumn(x, y - 1, (x == 0 || x == 26) ? 0x7FE : 0xFFF, true);
+		}
+		else if (isActive)
+			for (x = 0; x < 27; x++)
+				UI_DrawColumn(x, y, 0x1800, false);
+
+		// ************ center: name and frequency
 
 		unsigned int state = VfoState[vfo_num];
 
 #ifdef ENABLE_ALARM
-		if (gCurrentFunction == FUNCTION_TRANSMIT && gAlarmState == ALARM_STATE_ALARM) {
-			if (activeTxVFO == vfo_num)
-				state = VFO_STATE_ALARM;
-		}
+		if (isTx && gAlarmState == ALARM_STATE_ALARM)
+			state = VFO_STATE_ALARM;
 #endif
 
-		uint32_t frequency = gEeprom.VfoInfo[vfo_num].pRX->Frequency;
+		const uint32_t frequency = isTx ? vfo->pTX->Frequency : vfo->pRX->Frequency;
+		const bool     isGigaF   = frequency >= 100000000;
+		const char    *name      = NULL;
 
 		if (state != VFO_STATE_NORMAL)
+			name = STR_Pick("\0BUSY\0BAT LOW\0TX DISABLE\0TIMEOUT\0ALARM\0VOLT HIGH", state);
+		else if (IS_MR_CHANNEL(channel) && gEeprom.CHANNEL_DISPLAY_MODE != MDF_FREQUENCY)
 		{
-			UI_PrintString(STR_Pick("\0BUSY\0BAT LOW\0TX DISABLE\0TIMEOUT\0ALARM\0VOLT HIGH", state), 31, 0, line, 8);
+			String[0] = 0;
+			if (gEeprom.CHANNEL_DISPLAY_MODE != MDF_CHANNEL)
+				SETTINGS_FetchChannelName(String, channel);
+			if (String[0] == 0)     // no channel name, show the channel number instead
+				sprintf(String, "CH-%03u", channel + 1);
+			name = String;
 		}
-		else if (gInputBoxIndex > 0 && IS_FREQ_CHANNEL(gEeprom.ScreenChannel[vfo_num]) && gEeprom.TX_VFO == vfo_num)
-		{	// user entering a frequency
-			const char * ascii = INPUTBOX_GetAscii();
-			bool isGigaF = frequency>=100000000;
-			sprintf(String, "%.*s.%.3s", 3 + isGigaF, ascii, ascii + 3 + isGigaF);
-				PrintFrequency(String, isGigaF, line);
 
-			continue;
+		if (name != NULL)
+		{	// the name is bold while waiting. White on black it already looks heavier: normal
+			const unsigned int gap = (UI_PrintName(name, LCD_WIDTH, y, 2, false) > LCD_WIDTH + 82) ? 1 : 2;
+			UI_PrintName(name, X_CENTER, y, gap, !(rx && gEeprom.RX_VFO == vfo_num));
+			if (state != VFO_STATE_NORMAL || gEeprom.CHANNEL_DISPLAY_MODE == MDF_NAME_FREQ)
+				PrintFrequency(frequency, y + 12);
 		}
 		else
 		{
-			if (gCurrentFunction == FUNCTION_TRANSMIT)
-			{	// transmitting
-				if (activeTxVFO == vfo_num)
-					frequency = gEeprom.VfoInfo[vfo_num].pTX->Frequency;
-			}
-
-			if (IS_MR_CHANNEL(gEeprom.ScreenChannel[vfo_num]))
-			{	// it's a channel
-
-				// show the scan list assigment symbols
-				const ChannelAttributes_t att = gMR_ChannelAttributes[gEeprom.ScreenChannel[vfo_num]];
-				if (att.scanlist > 0) {
-					sprintf(String, "%d", att.scanlist);
-					UI_PrintStringSmall(String, 113, 0, line + 1);
-				}
-
-				// compander symbol
-#ifndef ENABLE_BIG_FREQ
-				if (att.compander)
-					memmove(p_line0 + 120 + LCD_WIDTH, BITMAP_compand, sizeof(BITMAP_compand));
-#else
-				// TODO:  // find somewhere else to put the symbol
-#endif
-
-				switch (gEeprom.CHANNEL_DISPLAY_MODE)
-				{
-					case MDF_FREQUENCY:	// show the channel frequency
-						sprintf(String, "%3u.%05u", frequency / 100000, frequency % 100000);
-				PrintFrequency(String, frequency >= 100000000, line);
-
-						break;
-
-					case MDF_CHANNEL:	// show the channel number
-						sprintf(String, "CH-%03u", gEeprom.ScreenChannel[vfo_num] + 1);
-						UI_PrintString(String, 32, 0, line, 8);
-						break;
-
-					case MDF_NAME:		// show the channel name
-					case MDF_NAME_FREQ:	// show the channel name and frequency
-
-						SETTINGS_FetchChannelName(String, gEeprom.ScreenChannel[vfo_num]);
-						if (String[0] == 0)
-						{	// no channel name, show the channel number instead
-							sprintf(String, "CH-%03u", gEeprom.ScreenChannel[vfo_num] + 1);
-						}
-
-						if (gEeprom.CHANNEL_DISPLAY_MODE == MDF_NAME) {
-							UI_PrintString(String, 32, 0, line, 8);
-						}
-						else {
-#ifdef ENABLE_SMALL_BOLD
-							UI_PrintStringSmallBold(String, 32 + 4, 0, line);
-#else
-							UI_PrintStringSmall(String, 32 + 4, 0, line);
-#endif
-							// show the channel frequency below the channel number/name
-							sprintf(String, "%03u.%05u", frequency / 100000, frequency % 100000);
-							UI_PrintStringSmall(String, 32 + 4, 0, line + 1);
-						}
-
-						break;
-				}
+			if (inputting && !IS_MR_CHANNEL(channel))
+			{	// user entering a frequency
+				const char *ascii = INPUTBOX_GetAscii();
+				sprintf(String, "%.*s.%.3s  ", 3 + isGigaF, ascii, ascii + 3 + isGigaF);
 			}
 			else
-			{	// frequency mode
 				sprintf(String, "%3u.%05u", frequency / 100000, frequency % 100000);
 
-				PrintFrequency(String, frequency >= 100000000, line);
-			}
-		}
-
-		// ************
-
-		{	// show the TX/RX level
-			uint8_t Level = 0;
-
-			if (mode == 1)
-			{	// TX power level
-				switch (gRxVfo->OUTPUT_POWER)
-				{
-					case OUTPUT_POWER_LOW:  Level = 2; break;
-					case OUTPUT_POWER_MID:  Level = 4; break;
-					case OUTPUT_POWER_HIGH: Level = 6; break;
-				}
-			}
+			if (isGigaF)
+				UI_PrintName(String, X_CENTER, y, 2, false);
 			else
-			if (mode == 2)
-			{	// RX signal level
-				#ifndef ENABLE_RSSI_BAR
-					// bar graph
-					if (gVFO_RSSI_bar_level[vfo_num] > 0)
-						Level = gVFO_RSSI_bar_level[vfo_num];
-				#endif
-			}
-			if(Level)
-				DrawSmallAntennaAndBars(p_line1 + LCD_WIDTH, Level);
+				PrintBigFrequency(String, y);
 		}
 
-		// ************
+		// ************ left, below: modulation or tone, power, offset
 
-		String[0] = '\0';
+		const FREQ_Config_t *pConfig = isTx ? vfo->pTX : vfo->pRX;
+		const char          *mod     = STR_Pick(gModulationStr, vfo->Modulation);
+		if (vfo->Modulation == MODULATION_FM && pConfig->CodeType != CODE_TYPE_OFF && pConfig->CodeType <= CODE_TYPE_REVERSE_DIGITAL)
+			mod = STR_Pick("\0CT\0DCS\0DCR", pConfig->CodeType);
+		x = UI_PrintLabel(mod, 0, y + 15, false);
+		x = (x < 18) ? 15 : 19;     // 2 or 3 letters
 
-		// show the modulation symbol
-		const char * s = "";
-		const ModulationMode_t mod = gEeprom.VfoInfo[vfo_num].Modulation;
-		switch (mod){
-			case MODULATION_FM: {
-				const FREQ_Config_t *pConfig = (mode == 1) ? gEeprom.VfoInfo[vfo_num].pTX : gEeprom.VfoInfo[vfo_num].pRX;
-				const unsigned int code_type = pConfig->CodeType;
-				if (code_type <= CODE_TYPE_REVERSE_DIGITAL)
-					s = STR_Pick("\0CT\0DCS\0DCR", code_type);
-				break;
-			}
-			default:
-				s = STR_Pick(gModulationStr, mod);
-			break;
-		}		
-		UI_PrintStringSmall(s, LCD_WIDTH + 24, 0, line + 1);
-
-		if (state == VFO_STATE_NORMAL || state == VFO_STATE_ALARM)
-		{	// show the TX power
-			const char pwr_list[] = "LMH";
-			const unsigned int i = gEeprom.VfoInfo[vfo_num].OUTPUT_POWER;
-			String[0] = (i < ARRAY_SIZE(pwr_list)) ? pwr_list[i] : '\0';
-			String[1] = '\0';
-			UI_PrintStringSmall(String, LCD_WIDTH + 46, 0, line + 1);
-		}
-
-		if (gEeprom.VfoInfo[vfo_num].freq_config_RX.Frequency != gEeprom.VfoInfo[vfo_num].freq_config_TX.Frequency)
-		{	// show the TX offset symbol
-			const char dir_list[] = "\0+-";
-			const unsigned int i = gEeprom.VfoInfo[vfo_num].TX_OFFSET_FREQUENCY_DIRECTION;
-			String[0] = (i < sizeof(dir_list)) ? dir_list[i] : '?';
-			String[1] = '\0';
-			UI_PrintStringSmall(String, LCD_WIDTH + 54, 0, line + 1);
-		}
-
-		// show the TX/RX reverse symbol
-		if (gEeprom.VfoInfo[vfo_num].FrequencyReverse)
-			UI_PrintStringSmall("R", LCD_WIDTH + 62, 0, line + 1);
-
-		{	// show the narrow band symbol
-			UI_PrintStringSmall(STR_Pick(bwNames, gEeprom.VfoInfo[vfo_num].CHANNEL_BANDWIDTH), LCD_WIDTH + 70, 0, line + 1);
-		}
-
-#ifdef ENABLE_DTMF_CALLING
-		// show the DTMF decoding symbol
-		if (gEeprom.VfoInfo[vfo_num].DTMF_DECODING_ENABLE || gSetting_KILLED)
-			UI_PrintStringSmall("DTMF", LCD_WIDTH + 78, 0, line + 1);
-#endif
-
-		// show the audio scramble symbol
-		if (gEeprom.VfoInfo[vfo_num].SCRAMBLING_TYPE > 0 && gSetting_ScrambleEnable)
-			UI_PrintStringSmall("SCR", LCD_WIDTH + 106, 0, line + 1);
-
-		// IU2VTM: highlight the VFO that is receiving: invert the channel
-		// name / frequency area (white on black), same as the UV-K1/K10.
-		// The area spans two framebuffer rows (big digits are 16 px tall).
-		if ((gCurrentFunction == FUNCTION_RECEIVE ||
-		     gCurrentFunction == FUNCTION_MONITOR ||
-		     gCurrentFunction == FUNCTION_INCOMING) &&
-		    gEeprom.RX_VFO == vfo_num && state == VFO_STATE_NORMAL)
+		String[1] = '\0';
+		if (vfo->OUTPUT_POWER < 3)
 		{
-			for (unsigned int col = 32; col < LCD_WIDTH; col++)
-			{
-				gFrameBuffer[line][col]     ^= 0xFF;
-				gFrameBuffer[line + 1][col] ^= 0xFF;
-			}
+			String[0] = "LMH"[vfo->OUTPUT_POWER];
+			UI_PrintLabel(String, x, y + 15, false);
 		}
+		if (vfo->freq_config_RX.Frequency != vfo->freq_config_TX.Frequency && vfo->TX_OFFSET_FREQUENCY_DIRECTION < 3)
+		{
+			String[0] = " +-"[vfo->TX_OFFSET_FREQUENCY_DIRECTION];
+			UI_PrintLabel(String, x + 6, y + 15, false);
+		}
+
+		// ************ right: scrambler, reverse and scan list, bandwidth.
+		// The big digits take the row: with them these are below, in the center
+
+		const bool scrambler = vfo->SCRAMBLING_TYPE > 0 && gSetting_ScrambleEnable;
+		if (scrambler)
+			GUI_DisplaySmallest("SCR", name ? 114 : 58, name ? y - 1 : y + 16, false, true);
+
+		{
+			char *p = String;
+			if (vfo->FrequencyReverse)
+				*p++ = 'R';
+			*p = 0;
+			if (IS_MR_CHANNEL(channel) && gMR_ChannelAttributes[channel].scanlist > 0)
+				sprintf(p, "%u", gMR_ChannelAttributes[channel].scanlist);
+			if (name == NULL)
+				UI_PrintLabel(String, X_CENTER + 2, y + 15, false);
+			else
+				UI_PrintLabelRight(String, X_RIGHT, y + (scrambler ? 5 : 3));
+		}
+
+		{
+			const char *bw = STR_Pick(bwNames, vfo->CHANNEL_BANDWIDTH);
+			while (*bw == ' ')
+				bw++;
+			UI_PrintLabelRight(bw, X_RIGHT, y + 15);
+		}
+
+		// ************ white on black the VFO that is receiving
+
+		if (rx && gEeprom.RX_VFO == vfo_num && state == VFO_STATE_NORMAL)
+			for (x = X_CENTER - 2; x < LCD_WIDTH; x++)
+				UI_DrawColumn(x, y - 1, 0xFFFFFF, true);
 	}
+
+	if (gCurrentFunction == FUNCTION_TRANSMIT && center_line == CENTER_LINE_NONE)
+		UI_PrintLabel("TX", 0, 24, true);
 
 	if (center_line == CENTER_LINE_NONE)
 	{	// we're free to use the middle line
-
-		const bool rx = (gCurrentFunction == FUNCTION_RECEIVE ||
-		                 gCurrentFunction == FUNCTION_MONITOR ||
-		                 gCurrentFunction == FUNCTION_INCOMING);
 
 #ifdef ENABLE_AUDIO_BAR
 		if (gCurrentFunction == FUNCTION_TRANSMIT) {

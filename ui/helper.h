@@ -41,4 +41,9 @@ void UI_DrawDottedLineH(uint8_t x1, uint8_t x2, uint8_t y, uint8_t dotSpacing);
 void DrawVLine(int sy, int ey, int nx, bool fill);
 void GUI_DisplaySmallest(const char *pString, uint8_t x, uint8_t y, bool statusbar, bool fill);
 
+void UI_DrawColumn(unsigned int x, unsigned int y, uint32_t bits, bool invert);
+unsigned int UI_PrintName(const char *s, unsigned int x, unsigned int y, unsigned int gap, bool bold);
+unsigned int UI_PrintLabel(const char *s, unsigned int x, unsigned int y, bool bold);
+void UI_PrintLabelRight(const char *s, unsigned int right, unsigned int y);
+
 #endif
