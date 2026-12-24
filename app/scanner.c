@@ -31,10 +31,7 @@
 #include "ui/inputbox.h"
 #include "ui/ui.h"
 
-SCAN_CssState_t   gScanCssState;
 
-STEP_Setting_t    stepSetting;
-uint8_t           scanHitCount;
 
 
 static void SCANNER_Key_DIGITS(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)

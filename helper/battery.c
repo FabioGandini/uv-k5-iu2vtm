@@ -29,7 +29,6 @@
 #include "ui/ui.h"
 
 uint16_t          gBatteryCalibration[6];
-uint16_t          gBatteryCurrentVoltage;
 uint16_t          gBatteryVoltages[4];
 
 typedef enum {
@@ -39,7 +38,6 @@ typedef enum {
 } BatteryLow_t;
 
 
-uint16_t          lowBatteryCountdown;
 const uint16_t 	  lowBatteryPeriod = 30;
 
 

@@ -42,9 +42,7 @@
 	#include "app/messenger.h"
 #endif
 
-DCS_CodeType_t gCurrentCodeType;
 VfoState_t     VfoState[2];
-bool           gMuteMic;
 
 // lists for STR_Pick()
 const char gModulationStr[] = "FM\0AM\0USB";

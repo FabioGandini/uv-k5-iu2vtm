@@ -56,14 +56,12 @@ char rxMessage[4][PAYLOAD_LENGTH + 2];
 unsigned char cIndex = 0;
 unsigned char prevKey = 0, prevLetter = 0;
 
-MsgStatus msgStatus = READY;
 
 union DataPacket dataPacket;
 
 uint16_t gErrorsDuringMSG;
 
 
-uint8_t keyTickCounter = 0;
 
 // RSSI (dBm) of the last received packet, used for the PONG distance estimate
 static int16_t gMsgLastRxRssiDbm;
@@ -326,7 +324,6 @@ void MSG_Init() {
 	#endif
 }
 
-uint8_t gMsgPongCountdown_500ms;
 
 // rough distance estimate from the RSSI of the received PONG (same model and
 // constants as the K1/K10: -95 dBm at 1 km, 9 dB per doubling of distance)

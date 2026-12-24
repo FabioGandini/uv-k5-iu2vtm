@@ -225,9 +225,7 @@ typedef struct
 
 
 
-extern volatile uint16_t     gTxTimerCountdown_500ms;
 
-extern volatile uint16_t     gTailNoteEliminationCountdown_10ms;
 
 #ifdef ENABLE_FMRADIO
 	extern volatile uint16_t gFmPlayCountdown_10ms;
@@ -241,7 +239,6 @@ extern int16_t               gVFO_RSSI[2];
 extern uint8_t               gVFO_RSSI_bar_level[2];
 
 // battery critical, limit functionality to minimum
-extern uint8_t               gBatteryVoltageIndex;
 
 // we are searching CTCSS/DCS inside RX ctcss/dcs menu
 
@@ -257,8 +254,6 @@ enum
 extern AlarmState_t          gAlarmState;
 
 
-extern bool                  gFlagSaveVfo;
-extern bool                  gFlagSaveSettings;
 #ifdef ENABLE_VOX
 	extern bool              g_VOX_Lost;
 	extern bool              gVOX_NoiseDetected;
@@ -271,8 +266,6 @@ extern bool                  gFlagSaveSettings;
  //TRUE when dual watch is momentarly suspended and RX_VFO is locked to either last TX or RX
 extern uint8_t               gAlarmToneCounter;
 extern uint16_t              gAlarmRunningCounter;
-extern uint8_t               gPttDebounceCounter;
-extern uint8_t               gBackup_CROSS_BAND_RX_TX;
 #ifdef ENABLE_AIRCOPY
 	extern uint8_t           gAircopySendCountdown;
 #endif
@@ -280,18 +273,14 @@ extern uint8_t               gBackup_CROSS_BAND_RX_TX;
 	extern bool              gIsNoaaMode;
 	extern uint8_t           gNoaaChannel;
 #endif
-extern bool                  gUpdateDisplay;
-extern bool                  gF_LOCK;
 #ifdef ENABLE_VOX
 	extern volatile uint16_t gVoxStopCountdown_10ms;
 #endif
-extern volatile bool         gNextTimeslice40ms;
 #ifdef ENABLE_NOAA
 	extern volatile uint16_t gNOAACountdown_10ms;
 	extern volatile bool     gScheduleNOAA;
 #endif
 #ifdef ENABLE_FMRADIO
-	extern volatile bool     gScheduleFM;
 #endif
 extern int16_t               gCurrentRSSI[2];   // now one per VFO
 extern uint8_t               gIsLocked;

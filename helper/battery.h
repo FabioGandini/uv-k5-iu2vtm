@@ -25,7 +25,6 @@
 #include <stdint.h>
 
 extern uint16_t          gBatteryCalibration[6];
-extern uint16_t          gBatteryCurrentVoltage;
 extern uint16_t          gBatteryVoltages[4];
 
 

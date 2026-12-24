@@ -71,34 +71,38 @@
 	
 #endif
 
-BEEP_Type_t gBeepToPlay = BEEP_NONE;
 
 void AUDIO_PlayBeep(BEEP_Type_t Beep)
 {
-	uint16_t ToneConfig;
-	uint16_t ToneFrequency;
-	uint16_t Duration;
+	// in the order of BEEP_Type_t. Unit of the frequency: 20 Hz, of the duration: 10 ms.
+	// optional = can be disabled in the menu, extra = number of 60 ms beeps before the last one
+	static const struct {
+		uint8_t frequency;
+		uint8_t duration : 6;
+		uint8_t extra    : 2;
+	} beeps[] = {
+		{ 220 / 20, 50, 0},  // BEEP_NONE
+		{1000 / 20,  6, 0},  // BEEP_1KHZ_60MS_OPTIONAL
+		{ 500 / 20,  6, 1},  // BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL
+		{ 440 / 20, 50, 0},  // BEEP_440HZ_500MS
+		{ 880 / 20, 20, 0},  // BEEP_880HZ_200MS
+		{ 880 / 20, 50, 0},  // BEEP_880HZ_500MS
+		{ 500 / 20,  6, 1},  // BEEP_500HZ_60MS_DOUBLE_BEEP
+		{ 440 / 20,  4, 0},  // BEEP_440HZ_40MS_OPTIONAL
+		{ 880 / 20,  4, 0},  // BEEP_880HZ_40MS_OPTIONAL
+		{ 880 / 20,  6, 2},  // BEEP_880HZ_60MS_TRIPLE_BEEP
+	};
 
-	if (Beep != BEEP_880HZ_60MS_TRIPLE_BEEP &&
-	    Beep != BEEP_500HZ_60MS_DOUBLE_BEEP &&
-	    Beep != BEEP_440HZ_500MS &&
-	    Beep != BEEP_880HZ_200MS &&
-	    Beep != BEEP_880HZ_500MS &&
-	   !gEeprom.BEEP_CONTROL)
+	if (!gEeprom.BEEP_CONTROL &&
+	    (Beep <= BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL ||
+	     Beep == BEEP_440HZ_40MS_OPTIONAL ||
+	     Beep == BEEP_880HZ_40MS_OPTIONAL))
 		return;
 
-	#ifdef ENABLE_AIRCOPY
-		if (gScreenToDisplay == DISPLAY_AIRCOPY)
-			return;
-	#endif
-	
-	if (gCurrentFunction == FUNCTION_RECEIVE)
+	if (gCurrentFunction == FUNCTION_RECEIVE || gCurrentFunction == FUNCTION_MONITOR)
 		return;
 
-	if (gCurrentFunction == FUNCTION_MONITOR)
-		return;
-
-	ToneConfig = BK4819_ReadRegister(BK4819_REG_71);
+	const uint16_t ToneConfig = BK4819_ReadRegister(BK4819_REG_71);
 
 	AUDIO_AudioPathOff();
 
@@ -109,35 +113,10 @@ void AUDIO_PlayBeep(BEEP_Type_t Beep)
 		if (gFmRadioMode)
 			BK1080_Mute(true);
 	#endif
-	
+
 	SYSTEM_DelayMs(20);
 
-	switch (Beep)
-	{
-		default:
-		case BEEP_NONE:
-			ToneFrequency = 220;
-			break;
-		case BEEP_1KHZ_60MS_OPTIONAL:
-			ToneFrequency = 1000;
-			break;
-		case BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL:
-		case BEEP_500HZ_60MS_DOUBLE_BEEP:
-			ToneFrequency = 500;
-			break;
-		case BEEP_440HZ_40MS_OPTIONAL:
-		case BEEP_440HZ_500MS:
-			ToneFrequency = 440;
-			break;
-		case BEEP_880HZ_40MS_OPTIONAL:
-		case BEEP_880HZ_60MS_TRIPLE_BEEP:
-		case BEEP_880HZ_200MS:
-		case BEEP_880HZ_500MS:
-			ToneFrequency = 880;
-			break;
-	}
-	
-	BK4819_PlayTone(ToneFrequency, true);
+	BK4819_PlayTone(beeps[Beep].frequency * 20, true);
 
 	SYSTEM_DelayMs(2);
 
@@ -145,54 +124,15 @@ void AUDIO_PlayBeep(BEEP_Type_t Beep)
 
 	SYSTEM_DelayMs(60);
 
-	switch (Beep)
+	for (int i = beeps[Beep].extra; i >= 0; i--)
 	{
-		case BEEP_880HZ_60MS_TRIPLE_BEEP:
-			BK4819_ExitTxMute();
-			SYSTEM_DelayMs(60);
-			BK4819_EnterTxMute();
-			SYSTEM_DelayMs(20);
-			[[fallthrough]];
-		case BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL:
-		case BEEP_500HZ_60MS_DOUBLE_BEEP:
-			BK4819_ExitTxMute();
-			SYSTEM_DelayMs(60);
-			BK4819_EnterTxMute();
-			SYSTEM_DelayMs(20);
-			[[fallthrough]];
-		case BEEP_1KHZ_60MS_OPTIONAL:
-			BK4819_ExitTxMute();
-			Duration = 60;
-			break;
-
-		case BEEP_880HZ_40MS_OPTIONAL:
-		case BEEP_440HZ_40MS_OPTIONAL:
-			BK4819_ExitTxMute();
-			Duration = 40;
-			break;
-			
-		case BEEP_880HZ_200MS:
-			BK4819_ExitTxMute();
-			Duration = 200;
-			break;
-
-		case BEEP_440HZ_500MS:
-		case BEEP_880HZ_500MS:
-		default:
-			BK4819_ExitTxMute();
-			Duration = 500;
-			break;
+		BK4819_ExitTxMute();
+		SYSTEM_DelayMs(i ? 60 : beeps[Beep].duration * 10);
+		BK4819_EnterTxMute();
+		SYSTEM_DelayMs(20);
 	}
 
-	SYSTEM_DelayMs(Duration);
-	BK4819_EnterTxMute();
-	SYSTEM_DelayMs(20);
-
 	AUDIO_AudioPathOff();
-
-	#ifdef ENABLE_VOX
-		gVoxResumeCountdown = 80;
-	#endif
 
 	SYSTEM_DelayMs(5);
 	BK4819_TurnsOffTones_TurnsOnRX();
@@ -206,7 +146,7 @@ void AUDIO_PlayBeep(BEEP_Type_t Beep)
 		if (gFmRadioMode)
 			BK1080_Mute(false);
 	#endif
-	
+
 	if (gCurrentFunction == FUNCTION_POWER_SAVE && gRxIdleMode)
 		BK4819_Sleep();
 }

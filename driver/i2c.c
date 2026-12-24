@@ -23,68 +23,71 @@
 #include "driver/i2c.h"
 #include "driver/systick.h"
 
+// set a line and wait 1 us
+static void Line(uint8_t Pin, bool High)
+{
+	if (High)
+		GPIO_SetBit(&GPIOA->DATA, Pin);
+	else
+		GPIO_ClearBit(&GPIOA->DATA, Pin);
+	SYSTICK_DelayUs(1);
+}
+
+#define SCL(x) Line(GPIOA_PIN_I2C_SCL, x)
+#define SDA(x) Line(GPIOA_PIN_I2C_SDA, x)
+
+static void SDA_Direction(bool Output)
+{
+	if (Output)
+	{
+		PORTCON_PORTA_IE &= ~PORTCON_PORTA_IE_A11_MASK;
+		PORTCON_PORTA_OD |= PORTCON_PORTA_OD_A11_BITS_ENABLE;
+		GPIOA->DIR |= GPIO_DIR_11_BITS_OUTPUT;
+	}
+	else
+	{
+		PORTCON_PORTA_IE |= PORTCON_PORTA_IE_A11_BITS_ENABLE;
+		PORTCON_PORTA_OD &= ~PORTCON_PORTA_OD_A11_MASK;
+		GPIOA->DIR &= ~GPIO_DIR_11_MASK;
+	}
+}
+
 void I2C_Start(void)
 {
-	GPIO_SetBit(&GPIOA->DATA, GPIOA_PIN_I2C_SDA);
-	SYSTICK_DelayUs(1);
-	GPIO_SetBit(&GPIOA->DATA, GPIOA_PIN_I2C_SCL);
-	SYSTICK_DelayUs(1);
-	GPIO_ClearBit(&GPIOA->DATA, GPIOA_PIN_I2C_SDA);
-	SYSTICK_DelayUs(1);
-	GPIO_ClearBit(&GPIOA->DATA, GPIOA_PIN_I2C_SCL);
-	SYSTICK_DelayUs(1);
+	SDA(1);
+	SCL(1);
+	SDA(0);
+	SCL(0);
 }
 
 void I2C_Stop(void)
 {
-	GPIO_ClearBit(&GPIOA->DATA, GPIOA_PIN_I2C_SDA);
-	SYSTICK_DelayUs(1);
-	GPIO_ClearBit(&GPIOA->DATA, GPIOA_PIN_I2C_SCL);
-	SYSTICK_DelayUs(1);
-	GPIO_SetBit(&GPIOA->DATA, GPIOA_PIN_I2C_SCL);
-	SYSTICK_DelayUs(1);
-	GPIO_SetBit(&GPIOA->DATA, GPIOA_PIN_I2C_SDA);
-	SYSTICK_DelayUs(1);
+	SDA(0);
+	SCL(0);
+	SCL(1);
+	SDA(1);
 }
 
 uint8_t I2C_Read(bool bFinal)
 {
 	uint8_t i, Data;
 
-	PORTCON_PORTA_IE |= PORTCON_PORTA_IE_A11_BITS_ENABLE;
-	PORTCON_PORTA_OD &= ~PORTCON_PORTA_OD_A11_MASK;
-	GPIOA->DIR &= ~GPIO_DIR_11_MASK;
+	SDA_Direction(false);
 
 	Data = 0;
 	for (i = 0; i < 8; i++) {
-		GPIO_ClearBit(&GPIOA->DATA, GPIOA_PIN_I2C_SCL);
+		SCL(0);
+		SCL(1);
 		SYSTICK_DelayUs(1);
-		GPIO_SetBit(&GPIOA->DATA, GPIOA_PIN_I2C_SCL);
-		SYSTICK_DelayUs(1);
-		Data <<= 1;
-		SYSTICK_DelayUs(1);
-		if (GPIO_CheckBit(&GPIOA->DATA, GPIOA_PIN_I2C_SDA)) {
-			Data |= 1U;
-		}
-		GPIO_ClearBit(&GPIOA->DATA, GPIOA_PIN_I2C_SCL);
-		SYSTICK_DelayUs(1);
+		Data = (Data << 1) | GPIO_CheckBit(&GPIOA->DATA, GPIOA_PIN_I2C_SDA);
+		SCL(0);
 	}
 
-	PORTCON_PORTA_IE &= ~PORTCON_PORTA_IE_A11_MASK;
-	PORTCON_PORTA_OD |= PORTCON_PORTA_OD_A11_BITS_ENABLE;
-	GPIOA->DIR |= GPIO_DIR_11_BITS_OUTPUT;
-	GPIO_ClearBit(&GPIOA->DATA, GPIOA_PIN_I2C_SCL);
-	SYSTICK_DelayUs(1);
-	if (bFinal) {
-		GPIO_SetBit(&GPIOA->DATA, GPIOA_PIN_I2C_SDA);
-	} else {
-		GPIO_ClearBit(&GPIOA->DATA, GPIOA_PIN_I2C_SDA);
-	}
-	SYSTICK_DelayUs(1);
-	GPIO_SetBit(&GPIOA->DATA, GPIOA_PIN_I2C_SCL);
-	SYSTICK_DelayUs(1);
-	GPIO_ClearBit(&GPIOA->DATA, GPIOA_PIN_I2C_SCL);
-	SYSTICK_DelayUs(1);
+	SDA_Direction(true);
+	SCL(0);
+	SDA(bFinal);
+	SCL(1);
+	SCL(0);
 
 	return Data;
 }
@@ -94,29 +97,17 @@ int I2C_Write(uint8_t Data)
 	uint8_t i;
 	int ret = -1;
 
-	GPIO_ClearBit(&GPIOA->DATA, GPIOA_PIN_I2C_SCL);
-	SYSTICK_DelayUs(1);
+	SCL(0);
 	for (i = 0; i < 8; i++) {
-		if ((Data & 0x80) == 0) {
-			GPIO_ClearBit(&GPIOA->DATA, GPIOA_PIN_I2C_SDA);
-		} else {
-			GPIO_SetBit(&GPIOA->DATA, GPIOA_PIN_I2C_SDA);
-		}
+		SDA((Data & 0x80) != 0);
 		Data <<= 1;
-		SYSTICK_DelayUs(1);
-		GPIO_SetBit(&GPIOA->DATA, GPIOA_PIN_I2C_SCL);
-		SYSTICK_DelayUs(1);
-		GPIO_ClearBit(&GPIOA->DATA, GPIOA_PIN_I2C_SCL);
-		SYSTICK_DelayUs(1);
+		SCL(1);
+		SCL(0);
 	}
 
-	PORTCON_PORTA_IE |= PORTCON_PORTA_IE_A11_BITS_ENABLE;
-	PORTCON_PORTA_OD &= ~PORTCON_PORTA_OD_A11_MASK;
-	GPIOA->DIR &= ~GPIO_DIR_11_MASK;
-	GPIO_SetBit(&GPIOA->DATA, GPIOA_PIN_I2C_SDA);
-	SYSTICK_DelayUs(1);
-	GPIO_SetBit(&GPIOA->DATA, GPIOA_PIN_I2C_SCL);
-	SYSTICK_DelayUs(1);
+	SDA_Direction(false);
+	SDA(1);
+	SCL(1);
 
 	for (i = 0; i < 255; i++) {
 		if (GPIO_CheckBit(&GPIOA->DATA, GPIOA_PIN_I2C_SDA) == 0) {
@@ -125,11 +116,8 @@ int I2C_Write(uint8_t Data)
 		}
 	}
 
-	GPIO_ClearBit(&GPIOA->DATA, GPIOA_PIN_I2C_SCL);
-	SYSTICK_DelayUs(1);
-	PORTCON_PORTA_IE &= ~PORTCON_PORTA_IE_A11_MASK;
-	PORTCON_PORTA_OD |= PORTCON_PORTA_OD_A11_BITS_ENABLE;
-	GPIOA->DIR |= GPIO_DIR_11_BITS_OUTPUT;
+	SCL(0);
+	SDA_Direction(true);
 	GPIO_SetBit(&GPIOA->DATA, GPIOA_PIN_I2C_SDA);
 
 	return ret;

@@ -27,7 +27,6 @@
 #include "radio.h"
 
 #ifdef ENABLE_MESSENGER_NOTIFICATION
-extern bool gPlayMSGRing;
 #endif
 
 void     APP_EndTransmission(bool playRoger);

@@ -40,7 +40,6 @@ typedef enum
 } SCAN_SaveState_t;
 
 
-extern SCAN_CssState_t   gScanCssState;
 
 void SCANNER_ProcessKeys(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld);
 void SCANNER_Start(bool singleFreq);

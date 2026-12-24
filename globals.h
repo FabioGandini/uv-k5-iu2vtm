@@ -17,6 +17,10 @@
 struct VFO_Info_t;
 
 typedef struct {
+	uint8_t gBeepToPlay_;
+	bool gUpdateDisplay_;
+	uint8_t gCurrentCodeType_;
+	uint8_t gScanCssState_;
 	uint8_t    gCurrentFunction_;
 	uint8_t    gInputBoxIndex_;
 	uint8_t    gRequestDisplayScreen_;
@@ -131,6 +135,26 @@ typedef struct {
 	uint8_t    gShowChPrefix_;
 	volatile bool       gTxTimeoutReached_;
 	volatile uint8_t    gVFOStateResumeCountdown_500ms_;
+	bool gMuteMic_;
+	volatile bool gNextTimeslice40ms_;
+	uint8_t keyTickCounter_;
+	uint8_t msgStatus_;
+	uint8_t gPttDebounceCounter_;
+	bool gFlagSaveSettings_;
+	bool gFlagSaveVfo_;
+	uint8_t gBackup_CROSS_BAND_RX_TX_;
+	uint8_t gBatteryVoltageIndex_;
+	bool gPlayMSGRing_;
+	uint8_t gPlayMSGRingCount_;
+	uint8_t gMsgPongCountdown_500ms_;
+	uint8_t scanHitCount_;
+	uint8_t stepSetting_;
+	volatile bool gScheduleFM_;
+	bool gF_LOCK_;
+	volatile uint16_t gTailNoteEliminationCountdown_10ms_;
+	volatile uint16_t gTxTimerCountdown_500ms_;
+	uint16_t lowBatteryCountdown_;
+	uint16_t gBatteryCurrentVoltage_;
 } Globals_t;
 
 extern Globals_t G;
@@ -246,5 +270,30 @@ extern Globals_t G;
 #define gPowerSave_10ms                      G.gPowerSave_10ms_
 #define gBatterySaveCountdown_10ms           G.gBatterySaveCountdown_10ms_
 #define gBatteryCheckCounter                 G.gBatteryCheckCounter_
+
+#define gBeepToPlay                          G.gBeepToPlay_
+#define gUpdateDisplay                       G.gUpdateDisplay_
+#define gCurrentCodeType                     G.gCurrentCodeType_
+#define gScanCssState                        G.gScanCssState_
+#define gMuteMic                             G.gMuteMic_
+#define gNextTimeslice40ms                   G.gNextTimeslice40ms_
+#define keyTickCounter                       G.keyTickCounter_
+#define msgStatus                            G.msgStatus_
+#define gPttDebounceCounter                  G.gPttDebounceCounter_
+#define gFlagSaveSettings                    G.gFlagSaveSettings_
+#define gFlagSaveVfo                         G.gFlagSaveVfo_
+#define gBackup_CROSS_BAND_RX_TX             G.gBackup_CROSS_BAND_RX_TX_
+#define gBatteryVoltageIndex                 G.gBatteryVoltageIndex_
+#define gPlayMSGRing                         G.gPlayMSGRing_
+#define gPlayMSGRingCount                    G.gPlayMSGRingCount_
+#define gMsgPongCountdown_500ms              G.gMsgPongCountdown_500ms_
+#define scanHitCount                         G.scanHitCount_
+#define stepSetting                          G.stepSetting_
+#define gScheduleFM                          G.gScheduleFM_
+#define gF_LOCK                              G.gF_LOCK_
+#define gTailNoteEliminationCountdown_10ms   G.gTailNoteEliminationCountdown_10ms_
+#define gTxTimerCountdown_500ms              G.gTxTimerCountdown_500ms_
+#define lowBatteryCountdown                  G.lowBatteryCountdown_
+#define gBatteryCurrentVoltage               G.gBatteryCurrentVoltage_
 
 #endif

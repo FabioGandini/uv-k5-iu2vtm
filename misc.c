@@ -113,9 +113,7 @@ ChannelFrequencyAttributes gMR_ChannelFrequencyAttributes[MR_CHANNEL_LAST +1];
 
 
 
-volatile uint16_t gTxTimerCountdown_500ms;
 
-volatile uint16_t gTailNoteEliminationCountdown_10ms;
 
 
 #ifdef ENABLE_NOAA
@@ -127,7 +125,6 @@ bool              bIsInLockScreen;
 int16_t           gVFO_RSSI[2];
 uint8_t           gVFO_RSSI_bar_level[2];
 
-uint8_t           gBatteryVoltageIndex;
 
 
 #if defined(ENABLE_ALARM) || defined(ENABLE_TX1750)
@@ -135,8 +132,6 @@ uint8_t           gBatteryVoltageIndex;
 #endif
 
 
-bool              gFlagSaveVfo;
-bool              gFlagSaveSettings;
 #ifdef ENABLE_VOX
 	bool          g_VOX_Lost;
 	bool          gVOX_NoiseDetected;
@@ -148,8 +143,6 @@ bool              gFlagSaveSettings;
 	uint8_t       gAlarmToneCounter;
 	uint16_t      gAlarmRunningCounter;
 #endif
-uint8_t           gPttDebounceCounter;
-uint8_t           gBackup_CROSS_BAND_RX_TX;
 #ifdef ENABLE_AIRCOPY
 	uint8_t       gAircopySendCountdown;
 #endif
@@ -159,21 +152,17 @@ uint8_t           gBackup_CROSS_BAND_RX_TX;
 	uint8_t       gNoaaChannel;
 #endif
 
-bool              gUpdateDisplay;
 
-bool              gF_LOCK = false;
 
 
 #ifdef ENABLE_VOX
 	volatile uint16_t gVoxStopCountdown_10ms;
 #endif
-volatile bool     gNextTimeslice40ms;
 #ifdef ENABLE_NOAA
 	volatile uint16_t gNOAACountdown_10ms = 0;
 	volatile bool     gScheduleNOAA       = true;
 #endif
 #ifdef ENABLE_FMRADIO
-	volatile bool gScheduleFM;
 #endif
 
 

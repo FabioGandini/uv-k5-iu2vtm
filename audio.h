@@ -42,7 +42,6 @@ enum BEEP_Type_t
 
 typedef enum BEEP_Type_t BEEP_Type_t;
 
-extern BEEP_Type_t       gBeepToPlay;
 
 void AUDIO_PlayBeep(BEEP_Type_t Beep);
 

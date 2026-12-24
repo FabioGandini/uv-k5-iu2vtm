@@ -148,12 +148,10 @@ typedef struct VFO_Info_t
 
 // Equal to gTxVfo unless dual watch changes it on incomming transmition (this can only happen when XB off and DW on)
 
-extern DCS_CodeType_t gCurrentCodeType;
 
 extern VfoState_t     VfoState[2];
 
 // determines whether mic should be muted during TX (i.e during FSK modem TX)
-extern bool           gMuteMic;
 
 bool       RADIO_CheckValidChannel(uint16_t ChNum, bool bCheckScanList, uint8_t   RadioNum);
 uint8_t    RADIO_FindNextChannel(uint8_t ChNum, int8_t Direction, bool bCheckScanList, uint8_t   RadioNum);

@@ -72,11 +72,6 @@
 	#include "helper/crypto.h"
 #endif
 
-#ifdef ENABLE_MESSENGER_NOTIFICATION
-	bool gPlayMSGRing = false;
-	uint8_t gPlayMSGRingCount = 0;
-#endif
-
 static void ProcessKey(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld);
 static void FlashlightTimeSlice();
 

@@ -155,69 +155,46 @@ int TX_freq_check(const uint32_t Frequency)
 	if (Frequency >= BX4819_band1.upper && Frequency < BX4819_band2.lower)
 		return -1;  // BX chip does not work in this range
 
-	switch (gSetting_F_LOCK)
-	{
-		case F_LOCK_DEF:
-			if (Frequency >= frequencyBandTable[BAND3_137MHz].lower && Frequency < frequencyBandTable[BAND3_137MHz].upper)
-				return 0;
-			if (Frequency >= frequencyBandTable[BAND4_174MHz].lower && Frequency < frequencyBandTable[BAND4_174MHz].upper)
-				if (gSetting_200TX)
-					return 0;
-			if (Frequency >= frequencyBandTable[BAND5_350MHz].lower && Frequency < frequencyBandTable[BAND5_350MHz].upper)
-				if (gSetting_350TX && gSetting_350EN)
-					return 0;
-			if (Frequency >= frequencyBandTable[BAND6_400MHz].lower && Frequency < frequencyBandTable[BAND6_400MHz].upper)
-				return 0;
-			if (Frequency >= frequencyBandTable[BAND7_470MHz].lower && Frequency <= 60000000)
-				if (gSetting_500TX)
-					return 0;
-			break;
+	// bands allowed by each lock mode, lower <= frequency < upper
+	static const struct {
+		uint8_t  lock;
+		uint16_t lower;   // unit: 100 kHz
+		uint16_t upper;
+	} bands[] = {
+		{F_LOCK_DEF, 1370, 1740},
+		{F_LOCK_DEF, 4000, 4700},
+		{F_LOCK_FCC, 1440, 1480},
+		{F_LOCK_FCC, 4200, 4500},
+		{F_LOCK_CE,  1440, 1460},
+		{F_LOCK_CE,  4300, 4400},
+		{F_LOCK_GB,  1440, 1480},
+		{F_LOCK_GB,  4300, 4400},
+		{F_LOCK_430, 1370, 1740},
+		{F_LOCK_430, 4000, 4300},
+		{F_LOCK_438, 1370, 1740},
+		{F_LOCK_438, 4000, 4380},
+	};
 
-		case F_LOCK_FCC:
-			if (Frequency >= 14400000 && Frequency < 14800000)
-				return 0;
-			if (Frequency >= 42000000 && Frequency < 45000000)
-				return 0;
-			break;
+	const uint8_t  lock = gSetting_F_LOCK;
+	const uint16_t f    = Frequency / 10000;
 
-		case F_LOCK_CE:
-			if (Frequency >= 14400000 && Frequency < 14600000)
-				return 0;
-			if (Frequency >= 43000000 && Frequency < 44000000)
-				return 0;
-			break;
+	for (unsigned int i = 0; i < ARRAY_SIZE(bands); i++)
+		if (bands[i].lock == lock && f >= bands[i].lower && f < bands[i].upper)
+			return 0;
 
-		case F_LOCK_GB:
-			if (Frequency >= 14400000 && Frequency < 14800000)
-				return 0;
-			if (Frequency >= 43000000 && Frequency < 44000000)
-				return 0;
-			break;
-
-		case F_LOCK_430:
-			if (Frequency >= frequencyBandTable[BAND3_137MHz].lower && Frequency < 17400000)
-				return 0;
-			if (Frequency >= 40000000 && Frequency < 43000000)
-				return 0;
-			break;
-
-		case F_LOCK_438:
-			if (Frequency >= frequencyBandTable[BAND3_137MHz].lower && Frequency < 17400000)
-				return 0;
-			if (Frequency >= 40000000 && Frequency < 43800000)
-				return 0;
-			break;
-
-		case F_LOCK_PMR:
-			if (Frequency >= 44600625 && Frequency <= 44619375)
-				return 0;
-			break;
-
-		case F_LOCK_ALL:
-			break;
+	if (lock == F_LOCK_DEF)
+	{	// bands enabled in the hidden menu
+		if (f >= 1740 && f < 3500)
+			return gSetting_200TX ? 0 : -1;
+		if (f >= 3500 && f < 4000)
+			return (gSetting_350TX && gSetting_350EN) ? 0 : -1;
+		if (f >= 4700 && Frequency <= 60000000)
+			return gSetting_500TX ? 0 : -1;
 	}
 
-	// dis-allowed TX frequency
+	if (lock == F_LOCK_PMR && Frequency >= 44600625 && Frequency <= 44619375)
+		return 0;
+
 	return -1;
 }
 
