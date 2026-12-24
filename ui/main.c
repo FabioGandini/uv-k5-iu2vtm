@@ -212,8 +212,33 @@ static void PrintFrequency(uint32_t frequency, unsigned int y, unsigned int gap)
 		UI_PrintLabel(s, x, y + 3, false);
 }
 
+// between the VFO while waiting: squelch, step and tone of the main one (the same on the K1)
+static void DrawDetails(void)
+{
+	char                 s[16];
+	const VFO_Info_t    *vfo     = &gEeprom.VfoInfo[gEeprom.TX_VFO];
+	const FREQ_Config_t *pConfig = vfo->pRX;
+
+	sprintf(s, "SQ%u", gEeprom.SQUELCH_LEVEL);
+	UI_PrintLabel(s, 0, 24, false);
+
+	sprintf(s, "STEP %u.%02u", vfo->StepFrequency / 100, vfo->StepFrequency % 100);
+	if (vfo->StepFrequency % 100 == 0)
+		s[strlen(s) - 3] = 0;
+	UI_PrintLabel(s, X_CENTER + 1, 24, false);
+
+	if (pConfig->CodeType == CODE_TYPE_OFF)
+		return;
+	if (pConfig->CodeType == CODE_TYPE_CONTINUOUS_TONE)
+		sprintf(s, "%u.%u", CTCSS_Options[pConfig->Code] / 10, CTCSS_Options[pConfig->Code] % 10);
+	else
+		sprintf(s, "%03o%c", DCS_Options[pConfig->Code], (pConfig->CodeType == CODE_TYPE_DIGITAL) ? 'N' : 'I');
+	UI_PrintLabelRight(s, X_RIGHT, 24);
+}
+
 void UI_DisplayMain(void)
 {
+	static uint32_t    lastRxFrequency;
 	char               String[22];
 	unsigned int       vfo_num;
 
@@ -239,6 +264,8 @@ void UI_DisplayMain(void)
 	unsigned int activeTxVFO = gRxVfoIsActive ? gEeprom.RX_VFO : gEeprom.TX_VFO;
 
 	const bool rx = IsRx();
+	if (rx)
+		lastRxFrequency = gEeprom.VfoInfo[gEeprom.RX_VFO].pRX->Frequency;
 
 	// 1 empty pixel between the level and the white on black VFO
 	gBandY = (rx && gEeprom.RX_VFO == 0) ? 25 : 24;
@@ -339,6 +366,11 @@ void UI_DisplayMain(void)
 		else if (isActive)
 			for (x = 0; x < 27; x++)
 				UI_DrawColumn(x, y, 0x1800, false);
+
+		// the last VFO that received
+		if (!rx && gCurrentFunction != FUNCTION_TRANSMIT && lastRxFrequency == vfo->pRX->Frequency)
+			for (x = 0; x < 3; x++)
+				UI_DrawColumn(28 + x, y + 3, (0x040A11u >> (8 * x)) & 0xFF, false);
 
 		// ************ center: name and frequency
 
@@ -522,6 +554,9 @@ void UI_DisplayMain(void)
 			#endif
 		}
 	}
+
+	if (center_line == CENTER_LINE_NONE && gCurrentFunction != FUNCTION_TRANSMIT)
+		DrawDetails();
 
 	ST7565_BlitFullScreen();
 }
