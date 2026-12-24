@@ -1,3 +1,13 @@
+# Compact version (branch `k5-slim`)
+Same functions and EEPROM layout as `nunu-unified` (the CHIRP driver does not change), about 9.5 KB of flash recovered.
+
+* `ui/menu.c`: the menu is a table. A setting that is an `uint8_t` of `gEeprom` or of the VFO needs one line in `MenuList[]`.
+* `settings.c`: the settings in the EEPROM are a table too, one line for load and save. Only the blocks that changed are written.
+* `globals.h`: the global flags are in one structure, the names are the same as before (macros).
+* `driver/bk4819.c`: `BK4819_WriteTable()` for constant register sequences.
+* `helper/fmt.c` (sprintf), `driver/rt.S` (division) and `helper/crypto.c` (ChaCha20) replace the libraries.
+* The Makefile stops with a message for the stock features that are not included any more (VOX, alarm, 1750 Hz, AirCopy, NOAA, voice, DTMF calling...).
+
 # Open re-implementation of the Quansheng UV-K5 v2.1.27 firmware
 
 <img src="images/radio_picture.jpg" width=300 align="right"/>
