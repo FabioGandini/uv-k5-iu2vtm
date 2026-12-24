@@ -71,6 +71,14 @@ void SystickHandler(void)
 		DECREMENT(gNOAACountdown_10ms);
 	#endif
 
+	#ifdef ENABLE_MESSENGER
+		// replies of the messenger: 1 = send now (MSG_TimeSlice10ms)
+		if (gMsgAckCountdown_10ms > 1)
+			gMsgAckCountdown_10ms--;
+		if (gMsgPongCountdown_10ms > 1)
+			gMsgPongCountdown_10ms--;
+	#endif
+
 	DECREMENT(gFoundCDCSSCountdown_10ms);
 
 	DECREMENT(gFoundCTCSSCountdown_10ms);

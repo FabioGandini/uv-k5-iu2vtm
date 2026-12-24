@@ -146,7 +146,8 @@ typedef struct {
 	uint8_t gBatteryVoltageIndex_;
 	bool gPlayMSGRing_;
 	uint8_t gPlayMSGRingCount_;
-	uint8_t gMsgPongCountdown_500ms_;
+	volatile uint16_t gMsgPongCountdown_10ms_;
+	volatile uint16_t gMsgAckCountdown_10ms_;
 	uint8_t scanHitCount_;
 	uint8_t stepSetting_;
 	volatile bool gScheduleFM_;
@@ -286,7 +287,8 @@ extern Globals_t G;
 #define gBatteryVoltageIndex                 G.gBatteryVoltageIndex_
 #define gPlayMSGRing                         G.gPlayMSGRing_
 #define gPlayMSGRingCount                    G.gPlayMSGRingCount_
-#define gMsgPongCountdown_500ms              G.gMsgPongCountdown_500ms_
+#define gMsgPongCountdown_10ms               G.gMsgPongCountdown_10ms_
+#define gMsgAckCountdown_10ms                G.gMsgAckCountdown_10ms_
 #define scanHitCount                         G.scanHitCount_
 #define stepSetting                          G.stepSetting_
 #define gScheduleFM                          G.gScheduleFM_

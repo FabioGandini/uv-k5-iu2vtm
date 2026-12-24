@@ -1130,7 +1130,8 @@ void APP_TimeSlice10ms(void)
 	gFlashLightBlinkCounter++;
 
 	#ifdef ENABLE_MESSENGER
-		keyTickCounter++;
+		if (keyTickCounter < 255)   // no wrap: it would turn a new letter into a repeated key press
+			keyTickCounter++;
 	#endif
 
 	if (UART_IsCommandAvailable())
@@ -1144,7 +1145,12 @@ void APP_TimeSlice10ms(void)
 		return;
 
 	if (gCurrentFunction != FUNCTION_POWER_SAVE || !gRxIdleMode)
+	{
 		CheckRadioInterrupts();
+		#ifdef ENABLE_MESSENGER
+			MSG_TimeSlice10ms();
+		#endif
+	}
 
 	if (gCurrentFunction == FUNCTION_TRANSMIT)
 	{	// transmitting
@@ -1292,17 +1298,14 @@ void APP_TimeSlice500ms(void)
 {
 	bool exit_menu = false;
 
-	#ifdef ENABLE_MESSENGER
-		if (gMsgPongCountdown_500ms > 0 && --gMsgPongCountdown_500ms == 0)
-			MSG_SendPong();
-	#endif
-
 	#ifdef ENABLE_MESSENGER_NOTIFICATION
 		if (gPlayMSGRing) {
 			gPlayMSGRingCount = 5;
 			gPlayMSGRing = false;
 		}
-		if (gPlayMSGRingCount > 0) {
+		// not while talking (the beep stops the transmission) or receiving (it is lost): later
+		if (gPlayMSGRingCount > 0 && msgStatus == READY && !g_SquelchLost &&
+		    (gCurrentFunction == FUNCTION_FOREGROUND || gCurrentFunction == FUNCTION_POWER_SAVE)) {
 			AUDIO_PlayBeep(BEEP_880HZ_200MS);
 			gPlayMSGRingCount--;
 		}

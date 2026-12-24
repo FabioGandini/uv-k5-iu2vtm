@@ -66,6 +66,12 @@ uint16_t gErrorsDuringMSG;
 // RSSI (dBm) of the last received packet, used for the PONG distance estimate
 static int16_t gMsgLastRxRssiDbm;
 
+// time since the last sync, to leave a reception that never ends
+static uint8_t  gMsgRxTimeout_10ms;
+
+// frequency of the packet we have to answer: no reply if the radio has moved meanwhile
+static uint32_t gMsgReplyFrequency;
+
 // -----------------------------------------------------
 
 void MSG_FSKSendData() {
@@ -113,7 +119,11 @@ void MSG_FSKSendData() {
 
 
 
-	SYSTEM_DelayMs(100);
+	// carrier before the data. A radio in battery save listens 100 ms and sleeps
+	// up to 400: messages and pings keep the carrier on longer than the sleep, or
+	// they are lost half of the times. The sender of the message waits for the
+	// ACK/PONG awake, so those stay short.
+	SYSTEM_DelayMs((dataPacket.data.header == ACK_PACKET || dataPacket.data.header == PONG_PACKET) ? 100 : 500);
 
 	{	// load the entire packet data into the TX FIFO buffer
 		for (size_t i = 0; i < sizeof(dataPacket.serializedArray); i += 2) {
@@ -278,6 +288,7 @@ void MSG_StorePacket(const uint16_t interrupt_bits) {
 		gFSKWriteIndex = 0;
 		MSG_ClearPacketBuffer();
 		msgStatus = RECEIVING;
+		gMsgRxTimeout_10ms = 0;
 	}
 
 	if (rx_fifo_almost_full && msgStatus == RECEIVING) {
@@ -308,6 +319,47 @@ void MSG_StorePacket(const uint16_t interrupt_bits) {
 		}
 		gFSKWriteIndex = 0;
 	}
+}
+
+// pseudo-random reply delay. The callsign makes it different in each radio
+static uint16_t MSG_Jitter(uint16_t range) {
+	static uint16_t r = 0xACE1;
+	for (uint8_t i = 0; i < sizeof(gEeprom.CALLSIGN); i++)
+		r = (r * 31u) + (uint8_t)gEeprom.CALLSIGN[i];
+	r ^= BK4819_GetRSSI() ^ gFlashLightBlinkCounter;
+	r ^= r << 7; r ^= r >> 9; r ^= r << 8;
+	return r % range;
+}
+
+// a reply (ACK or PONG) is due when its countdown, that runs in the SysTick, gets
+// to 1 (0 = nothing to send): wait more if the channel is busy
+static bool MSG_ReplyDue(volatile uint16_t *countdown) {
+	if (*countdown != 1)
+		return false;
+	*countdown = 0;
+	if (gRxVfo->pRX->Frequency != gMsgReplyFrequency)
+		return false;       // no longer on the channel of the message
+	if (msgStatus != READY || g_SquelchLost || gCurrentFunction == FUNCTION_TRANSMIT ||
+	    gCurrentFunction == FUNCTION_RECEIVE || gCurrentFunction == FUNCTION_INCOMING) {
+		*countdown = 30 + MSG_Jitter(120);
+		return false;
+	}
+	return true;
+}
+
+void MSG_TimeSlice10ms(void) {
+	// sync found but the packet never ended (false sync, channel changed during the
+	// reception): without this the radio can't send until another packet arrives
+	if (msgStatus == RECEIVING && ++gMsgRxTimeout_10ms > 100) {
+		BK4819_FskClearFifo();
+		BK4819_FskEnableRx();
+		gFSKWriteIndex = 0;
+		msgStatus = READY;
+	}
+	if (MSG_ReplyDue(&gMsgAckCountdown_10ms))
+		MSG_SendAck();
+	if (MSG_ReplyDue(&gMsgPongCountdown_10ms))
+		MSG_SendPong();
 }
 
 void MSG_Init() {
@@ -362,6 +414,8 @@ static void MSG_FillCallsignPayload(void) {
 }
 
 void MSG_SendPing(void) {
+	if (msgStatus != READY)
+		return;     // packet coming in: don't touch the buffer
 	MSG_ClearPacketBuffer();
 	dataPacket.data.header = PING_PACKET;
 	MSG_FillCallsignPayload();
@@ -394,11 +448,23 @@ void MSG_HandleReceive(){
 		#ifdef ENABLE_MESSENGER_UART
 			UART_printf("SVC<RCPT\r\n");
 		#endif
-		rxMessage[3][0] = '+';
+		// the last message we sent: other lines may have arrived after it
+		for (uint8_t i = ARRAY_SIZE(rxMessage); i-- > 0; )
+			if (rxMessage[i][0] == '>' || rxMessage[i][0] == '+') {
+				rxMessage[i][0] = '+';
+				break;
+			}
 		gUpdateStatus = true;
 		gUpdateDisplay = true;
 	#endif
 	} else if (dataPacket.data.header == PING_PACKET || dataPacket.data.header == PONG_PACKET) {
+		if (dataPacket.data.header == PONG_PACKET) {
+			// the K1 may answer twice: show each station once for each PING
+			const uint8_t n = strlen((char *)dataPacket.data.payload);
+			for (uint8_t i = ARRAY_SIZE(rxMessage); i-- > 0 && strncmp(rxMessage[i], "PING", 4) != 0; )
+				if (strncmp(rxMessage[i], (char *)dataPacket.data.payload, n) == 0 && rxMessage[i][n] == ' ')
+					return;
+		}
 		moveUP();
 		if (dataPacket.data.header == PING_PACKET) {
 			snprintf(rxMessage[3], PAYLOAD_LENGTH + 2, "PING< %s", dataPacket.data.payload);
@@ -410,13 +476,14 @@ void MSG_HandleReceive(){
 		}
 		if (dataPacket.data.header == PING_PACKET) {
 			// reply in a fixed slot taken from the trailing digits of our callsign
-			// (IU2VTM01, IU2VTM02...), 1 s apart so two radios never overlap
+			// (IU2VTM01, IU2VTM02...), the same slots as the K1; random without digits
 			uint8_t id = 0;
 			for (uint8_t i = 0; i < sizeof(gEeprom.CALLSIGN); i++) {
 				const char c = gEeprom.CALLSIGN[i];
 				id = (c >= '0' && c <= '9') ? (uint8_t)(id * 10 + (c - '0')) : 0;
 			}
-			gMsgPongCountdown_500ms = 2 + 2 * (id % 6);
+			gMsgPongCountdown_10ms = 50 + ((id > 0) ? ((id - 1) % 8) * 70 : MSG_Jitter(250));
+			gMsgReplyFrequency     = gRxVfo->pRX->Frequency;
 		}
 		if (gScreenToDisplay != DISPLAY_MSG)
 			hasNewMessage = 1;
@@ -440,6 +507,7 @@ void MSG_HandleReceive(){
 						gEncryptionKey);
 				}
 			#endif
+			dataPacket.data.payload[PAYLOAD_LENGTH - 1] = 0;
 			snprintf(rxMessage[3], PAYLOAD_LENGTH + 2, "< %s", dataPacket.data.payload);
 			#ifdef ENABLE_MESSENGER_UART
 				UART_printf("SMS<%s\r\n", dataPacket.data.payload);
@@ -459,15 +527,13 @@ void MSG_HandleReceive(){
 		}
 	}
 
-	// Transmit a message to the sender that we have received the message
-	if (dataPacket.data.header == MESSAGE_PACKET ||
-		dataPacket.data.header == ENCRYPTED_MESSAGE_PACKET)
+	// Tell the sender that we have received the message, after a delay so that its
+	// radio is back in RX and with a random part so that two radios don't answer together
+	if ((dataPacket.data.header == MESSAGE_PACKET || dataPacket.data.header == ENCRYPTED_MESSAGE_PACKET) &&
+	    gEeprom.MESSENGER_CONFIG.data.ack)
 	{
-		// wait so the correspondent radio can properly receive it
-		SYSTEM_DelayMs(700);
-
-		if(gEeprom.MESSENGER_CONFIG.data.ack)
-			MSG_SendAck();
+		gMsgAckCountdown_10ms = 50 + MSG_Jitter(150);
+		gMsgReplyFrequency    = gRxVfo->pRX->Frequency;
 	}
 }
 
@@ -591,13 +657,15 @@ void MSG_ClearPacketBuffer()
 }
 
 void MSG_Send(const char *cMessage){
+	if (msgStatus != READY)
+		return;     // packet coming in: don't touch the buffer
 	MSG_ClearPacketBuffer();
 	dataPacket.data.header = MESSAGE_PACKET;
 	#ifdef ENABLE_ENCRYPTION
 		if (gEeprom.MESSENGER_CONFIG.data.encrypt)
 			dataPacket.data.header = ENCRYPTED_MESSAGE_PACKET;
 	#endif
-	memcpy(dataPacket.data.payload, cMessage, sizeof(dataPacket.data.payload));
+	memcpy(dataPacket.data.payload, cMessage, MAX_MSG_LENGTH);    // the last byte stays 0
 	MSG_SendPacket();
 }
 
