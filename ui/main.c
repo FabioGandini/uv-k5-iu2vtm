@@ -61,7 +61,8 @@ static bool IsRx(void)
 
 #if defined ENABLE_AUDIO_BAR || defined ENABLE_RSSI_BAR
 
-// empty the row of the level and draw it: 9 full bars and 4 hollow
+// empty the row of the level and draw it: 13 boxes, full up to the level, with a wider
+// space after S9
 static void DrawLevelBar(const char *label, unsigned int level)
 {
 	for (unsigned int x = 0; x < LCD_WIDTH; x++)
@@ -73,10 +74,9 @@ static void DrawLevelBar(const char *label, unsigned int level)
 
 	UI_PrintLabel(label, 0, 24, true);
 
-	level = MIN(level, 13u);
-	for (unsigned int i = 0; i < level * 4; i++)
-		if ((i & 3u) != 3)
-			UI_DrawColumn(X_CENTER + i, gBandY, (i >= 9 * 4 && (i & 3u) == 1) ? 0x41 : 0x7F, false);
+	for (unsigned int i = 0; i < 13; i++)
+		for (unsigned int j = 0; j < 4; j++)
+			UI_DrawColumn(X_CENTER + i * 5 + ((i < 9) ? 0 : 2) + j, gBandY, (i < level || j == 0 || j == 3) ? 0x7F : 0x41, false);
 }
 #endif
 
