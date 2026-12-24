@@ -69,7 +69,7 @@ void UI_DisplayMSG(void) {
 		}
 
 	if (gMsgScroll > 0)
-		GUI_DisplaySmallest("^", 123, 9, false, true);
+		GUI_DisplaySmallest("^", 123, 43, false, true);   // below the list: the lines may be full
 
 	// keyboard type and message being written (its end, so the cursor stays in view)
 	UI_DrawDottedLineH(0, 127, 40, 2);
