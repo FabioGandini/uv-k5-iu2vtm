@@ -94,6 +94,7 @@ void BK4819_Init(void)
 	BK4819_WriteTable(init, ARRAY_SIZE(init));
 }
 
+__attribute__((optimize("O2")))
 static uint16_t BK4819_ReadU16(void)
 {
 	unsigned int i;
@@ -171,6 +172,8 @@ void BK4819_WriteTable(const BK4819_RegValue_t *p, unsigned int n)
 		BK4819_WriteRegister(p->reg, p->val);
 }
 
+// optimised for speed: the scan rate of the spectrum depends on it
+__attribute__((optimize("O2")))
 static void WriteBits(uint32_t Data, unsigned int n)
 {	// MSB first
 	GPIO_ClearBit(&GPIOC->DATA, GPIOC_PIN_BK4819_SCL);

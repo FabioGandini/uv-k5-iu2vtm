@@ -30,6 +30,7 @@ void SYSTICK_Init(void)
 	gTickMultiplier = 48;
 }
 
+__attribute__((optimize("O2")))
 void SYSTICK_DelayUs(uint32_t Delay)
 {
 	const uint32_t ticks    = Delay * gTickMultiplier;
