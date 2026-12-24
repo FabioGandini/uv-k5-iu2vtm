@@ -748,10 +748,10 @@ KEYACTIONS_LIST = ["NONE",                       # 0
                    "POWER",                      # 2
                    "MONITOR",                    # 3
                    "SCAN",                       # 4
-                   "Voice detection (VOX)",      # 5 (not in this build)
-                   "ALARM",                      # 6 (not in this build)
+                   "Voice detection (VOX)",      # 5
+                   "ALARM",                      # 6
                    "FM RADIO",                   # 7
-                   "1750Hz TONE",                # 8 (not in this build)
+                   "1750Hz TONE",                # 8
                    "LOCK KEYPAD",                # 9
                    "Main VFO (VFO A / VFO B)",   # 10
                    "Frequency/memory mode (VFO / MEM)",  # 11
@@ -1984,19 +1984,8 @@ class IU2VTMRadioK5(chirp_common.CloneModeRadio):
         # Programmable keys
         def get_action(action_num):
             """"get actual key action"""
-            has_alarm = self._memobj.BUILD_OPTIONS.ENABLE_ALARM
-            has_1750 = self._memobj.BUILD_OPTIONS.ENABLE_TX1750
-            has_flashlight = self._memobj.BUILD_OPTIONS.ENABLE_FLASHLIGHT
-            has_fm_radio = self._memobj.BUILD_OPTIONS.ENABLE_FMRADIO
-            has_rescue_ops = self._memobj.BUILD_OPTIONS.ENABLE_FEAT_F4HWN_RESCUE_OPS
-            has_game = self._memobj.BUILD_OPTIONS.ENABLE_FEAT_F4HWN_GAME
-            has_vox = self._memobj.BUILD_OPTIONS.ENABLE_VOX
-            
-            # actions that are not in this firmware are not offered
-            # (the list index is the stored value, so they stay in
-            # KEYACTIONS_LIST and are only left out of the choices)
-            lst = [x for x in KEYACTIONS_LIST
-                   if x not in ("Voice detection (VOX)", "ALARM", "1750Hz TONE")]
+            # all the actions of the list are in this firmware
+            lst = KEYACTIONS_LIST
 
             action_num = int(action_num)
             if action_num >= len(KEYACTIONS_LIST) or \
@@ -3466,8 +3455,7 @@ class IU2VTMRadioK5(chirp_common.CloneModeRadio):
         append_label(basic, "=" * 6 + " Audio related settings "
                      + "=" * 300, "=" * 300)
 
-        if _mem.BUILD_OPTIONS.ENABLE_VOX:
-            basic.append(vox_setting)
+        basic.append(vox_setting)
         basic.append(mic_gain_setting)
         basic.append(beep_setting)
         basic.append(roger_setting)
@@ -3475,8 +3463,7 @@ class IU2VTMRadioK5(chirp_common.CloneModeRadio):
         basic.append(rp_ste_setting)
         if _mem.BUILD_OPTIONS.ENABLE_VOICE:
             basic.append(voice_setting)
-        if _mem.BUILD_OPTIONS.ENABLE_ALARM:
-            basic.append(alarm_setting)
+        basic.append(alarm_setting)
 
         append_label(basic, "=" * 6 + " Radio state " + "=" * 300, "=" * 300)
 
@@ -3487,8 +3474,8 @@ class IU2VTMRadioK5(chirp_common.CloneModeRadio):
 
         advanced.append(freq_mode_allowed_setting)
         advanced.append(bat_type_setting)
-        advanced.append(s0_level_setting)
-        advanced.append(s9_level_setting)
+        # s0_level/s9_level are F4HWN settings: in this firmware the same bytes
+        # hold the RX AGC mode and the power on password mark, never write them
 #        if _mem.BUILD_OPTIONS.ENABLE_PWRON_PASSWORD:
 #            advanced.append(pswd_setting)
 

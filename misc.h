@@ -62,9 +62,8 @@ enum {
 
 #ifdef ENABLE_PWRON_PASSWORD
 enum {
-	PASSWORD_OFF = 10000u
+	PASSWORD_OFF = 10000u   // 4 digits
 };
-#define PASSWORD_MAX_RETRIES 3
 #endif
 
 enum {

@@ -240,7 +240,6 @@ typedef struct {
 
 #ifdef ENABLE_PWRON_PASSWORD
 	uint32_t              POWER_ON_PASSWORD;
-	uint8_t				  PASSWORD_WRONG_ATTEMPTS;
 #endif
 #ifdef ENABLE_ENCRYPTION
 	char                  ENC_KEY[16];

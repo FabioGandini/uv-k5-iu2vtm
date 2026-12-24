@@ -250,6 +250,21 @@ void MENU_AcceptSetting(void)
 			gFlagReconfigureVfos = true;
 			break;
 
+		#ifdef ENABLE_VOX
+			case MENU_VOX:
+				gEeprom.VOX_SWITCH = (sel != 0);
+				if (sel != 0)
+					gEeprom.VOX_LEVEL = sel - 1;
+				BOARD_EEPROM_LoadCalibration();  // VOX thresholds
+				break;
+		#endif
+
+		#ifdef ENABLE_PWRON_PASSWORD
+			case MENU_PASSWORD:
+				gEeprom.POWER_ON_PASSWORD = ((uint32_t)sel < PASSWORD_OFF) ? (uint32_t)sel : PASSWORD_OFF;
+				break;
+		#endif
+
 		case MENU_ENC_KEY:
 			memcpy(gEeprom.ENC_KEY, edit, sizeof(gEeprom.ENC_KEY));
 			memset(edit, 0, sizeof(edit));
@@ -398,6 +413,18 @@ void MENU_ShowCurrentSetting(void)
 			sel = (gEeprom.DUAL_WATCH != DUAL_WATCH_OFF) + (gEeprom.CROSS_BAND_RX_TX != CROSS_BAND_OFF) * 2;
 			break;
 
+		#ifdef ENABLE_VOX
+			case MENU_VOX:
+				sel = gEeprom.VOX_SWITCH ? gEeprom.VOX_LEVEL + 1 : 0;
+				break;
+		#endif
+
+		#ifdef ENABLE_PWRON_PASSWORD
+			case MENU_PASSWORD:
+				sel = gEeprom.POWER_ON_PASSWORD;
+				break;
+		#endif
+
 		case MENU_BATCAL:
 			sel = gBatteryCalibration[3];
 			break;
@@ -469,6 +496,18 @@ static void MENU_Key_0_to_9(KEY_Code_t Key)
 		gInputBoxIndex    = 0;
 		return;
 	}
+
+	#ifdef ENABLE_PWRON_PASSWORD
+		if (id == MENU_PASSWORD)
+		{	// 4 digits
+			if (gInputBoxIndex < 4)
+				return;
+
+			gSubMenuSelection = StrToUL(INPUTBOX_GetAscii());
+			gInputBoxIndex    = 0;
+			return;
+		}
+	#endif
 
 	if (id == MENU_MEM_CH || id == MENU_DEL_CH || id == MENU_1_CALL || id == MENU_MEM_NAME)
 	{	// enter 3-digit channel number
@@ -706,6 +745,11 @@ static void MENU_Key_UP_DOWN(bool bKeyHeld, int8_t Direction)
 		gSubMenuSelection = FREQUENCY_RoundToStep(Offset, gTxVfo->StepFrequency);
 	}
 	else
+	#ifdef ENABLE_PWRON_PASSWORD
+	if (id == MENU_PASSWORD)
+		gSubMenuSelection = PASSWORD_OFF;
+	else
+	#endif
 	if (id == MENU_DEL_CH || id == MENU_1_CALL || id == MENU_MEM_NAME)
 	{
 		const uint8_t Channel = RADIO_FindNextChannel(gSubMenuSelection + Direction, Direction, false, 0);

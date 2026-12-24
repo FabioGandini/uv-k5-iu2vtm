@@ -21,154 +21,82 @@
 
 #include <string.h>
 
-#include "ARMCM0.h"
-#include "app/uart.h"
 #include "audio.h"
 #include "driver/keyboard.h"
 #include "driver/st7565.h"
+#include "driver/system.h"
 #include "misc.h"
 #include "settings.h"
 #include "ui/helper.h"
 #include "ui/inputbox.h"
 #include "ui/lock.h"
-#include "board.h"
 
-static void Render(bool maxAttemptsReached)
+static void Render(void)
 {
-	unsigned int i;
-	char         String[5];
+	char String[5];
 
 	memset(gStatusLine,  0, sizeof(gStatusLine));
 	memset(gFrameBuffer, 0, sizeof(gFrameBuffer));
-	if (maxAttemptsReached){
-		strcpy(String, "OK");
-		UI_PrintString(String, 0, 127, 2, 10);
-	}
-	else
-	{
-		strcpy(String, "LOCK");
-		UI_PrintString(String, 0, 127, 1, 10);
-		for (i = 0; i < 4; i++)
-			String[i] = (gInputBox[i] == 10) ? '-' : '*';
-		String[6] = 0;
-		UI_PrintString(String, 0, 127, 3, 12);
-	}
+
+	UI_PrintString("LOCK", 0, 127, 1, 10);
+	for (unsigned int i = 0; i < 4; i++)
+		String[i] = (gInputBox[i] == 10) ? '-' : '*';
+	String[4] = 0;
+	UI_PrintString(String, 0, 127, 3, 12);
+
 	ST7565_BlitStatusLine();
 	ST7565_BlitFullScreen();
 }
 
+// Wait for the right password. The original version erased the whole memory of
+// the radio after 3 wrong attempts: this one only waits 5 seconds after each.
 void UI_DisplayLock(void)
 {
-	KEY_Code_t  Key;
-	KEY_Code_t  gKeyReadingLocal;
-	BEEP_Type_t Beep;
+	KEY_Code_t   Last  = KEY_INVALID;
+	unsigned int Count = 0;
 
-	gUpdateDisplay = true;
-
+	gInputBoxIndex = 0;
 	memset(gInputBox, 10, sizeof(gInputBox));
+	Render();
 
 	while (1)
 	{
-		while (!gNextTimeslice) {}
+		SYSTEM_DelayMs(10);
 
-		// TODO: Original code doesn't do the below, but is needed for proper key debounce
+		const KEY_Code_t Key = KEYBOARD_Poll();
 
-		gNextTimeslice = false;
-
-		Key = KEYBOARD_Poll();
-		if (gEeprom.PASSWORD_WRONG_ATTEMPTS >= PASSWORD_MAX_RETRIES)
-		{	
-			Render(true);
-			BOARD_FactoryReset(true);
-			return;
-		}
-		if (gKeyReadingLocal == Key)
+		if (Key != Last)
 		{
-			if (++gDebounceCounter == key_debounce_10ms)
-			{
-				if (Key == KEY_INVALID)
-				{
-					gKeyReading1 = KEY_INVALID;
-				}
-				else
-				{
-					gKeyReading1 = Key;
-
-					switch (Key)
-					{
-						case KEY_0:
-						case KEY_1:
-						case KEY_2:
-						case KEY_3:
-						case KEY_4:
-						case KEY_5:
-						case KEY_6:
-						case KEY_7:
-						case KEY_8:
-						case KEY_9:
-							INPUTBOX_Append(Key - KEY_0);
-
-							if (gInputBoxIndex < 4)   // 4 frequency digits
-							{
-								Beep = BEEP_1KHZ_60MS_OPTIONAL;
-							}
-							else
-							{
-								uint32_t Password;
-
-								gInputBoxIndex = 0;
-								Password = StrToUL(INPUTBOX_GetAscii());
-
-								if ((gEeprom.POWER_ON_PASSWORD) == Password)
-								{
-									AUDIO_PlayBeep(BEEP_1KHZ_60MS_OPTIONAL);
-									gEeprom.PASSWORD_WRONG_ATTEMPTS = 0;
-									return;
-								}
-								else
-								{
-									gEeprom.PASSWORD_WRONG_ATTEMPTS++;
-								}
-
-								SETTINGS_SaveSettings();
-
-								memset(gInputBox, 10, sizeof(gInputBox));
-
-								Beep = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
-							}
-
-							AUDIO_PlayBeep(Beep);
-
-							gUpdateDisplay = true;
-							break;
-
-						case KEY_EXIT:
-							if (gInputBoxIndex > 0)
-							{
-								gInputBox[--gInputBoxIndex] = 10;
-								gUpdateDisplay = true;
-							}
-
-							AUDIO_PlayBeep(BEEP_1KHZ_60MS_OPTIONAL);
-
-						default:
-							break;
-					}
-				}
-
-				gKeyBeingHeld = false;
-			}
+			Last  = Key;
+			Count = 0;
+			continue;
 		}
+
+		if (++Count != key_debounce_10ms || Key == KEY_INVALID)
+			continue;
+
+		if (Key <= KEY_9)
+			INPUTBOX_Append(Key);
 		else
-		{
-			gDebounceCounter = 0;
-			gKeyReadingLocal     = Key;
-		}
+		if (Key == KEY_EXIT && gInputBoxIndex > 0)
+			gInputBox[--gInputBoxIndex] = 10;
 
-		if (gUpdateDisplay)
+		Render();
+		AUDIO_PlayBeep(BEEP_1KHZ_60MS_OPTIONAL);
+
+		if (gInputBoxIndex == 4)
 		{
-			Render(false);
-			gUpdateDisplay = false;
+			const uint32_t Password = StrToUL(INPUTBOX_GetAscii());
+
+			gInputBoxIndex = 0;
+			memset(gInputBox, 10, sizeof(gInputBox));
+
+			if (Password == gEeprom.POWER_ON_PASSWORD)
+				return;
+
+			AUDIO_PlayBeep(BEEP_500HZ_60MS_DOUBLE_BEEP);
+			SYSTEM_DelayMs(5000);
+			Render();
 		}
 	}
 }

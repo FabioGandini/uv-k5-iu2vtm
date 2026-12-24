@@ -15,10 +15,10 @@ ENABLE_AIRCOPY                := 0
 ENABLE_FMRADIO                := 1
 ENABLE_NOAA                   := 0
 ENABLE_VOICE                  := 0
-ENABLE_VOX                    := 0
-ENABLE_ALARM                  := 0
-ENABLE_TX1750                 := 0
-ENABLE_PWRON_PASSWORD         := 0
+ENABLE_VOX                    := 1
+ENABLE_ALARM                  := 1
+ENABLE_TX1750                 := 1
+ENABLE_PWRON_PASSWORD         := 1
 ENABLE_DTMF_CALLING           := 0
 
 # ---- CUSTOM MODS ----
@@ -55,7 +55,7 @@ ENABLE_ENCRYPTION                       := 1
 
 # The compact menu, settings table and drivers (IU2VTM) don't include these
 # features any more: better a clear message than an obscure compiler error.
-NOT_SUPPORTED := $(strip $(foreach f,OVERLAY AIRCOPY NOAA VOICE VOX ALARM TX1750 PWRON_PASSWORD \
+NOT_SUPPORTED := $(strip $(foreach f,OVERLAY AIRCOPY NOAA VOICE \
 	DTMF_CALLING F_CAL_MENU BLMIN_TMP_OFF BYP_RAW_DEMODULATORS MESSENGER_UART,$(if $(filter 1,$(ENABLE_$(f))),ENABLE_$(f))))
 ifneq (,$(NOT_SUPPORTED))
 $(error $(NOT_SUPPORTED): not available in this version of the firmware)

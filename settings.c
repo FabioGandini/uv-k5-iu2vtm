@@ -67,6 +67,10 @@ static const struct {
 	EE(0x0E71, SQUELCH_LEVEL,               10, 1),
 	EE(0x0E72, TX_TIMEOUT_TIMER,            11, 1),
 	EE(0x0E74, KEY_LOCK,                     2, false),
+#ifdef ENABLE_VOX
+	EE(0x0E75, VOX_SWITCH,                   2, false),
+	EE(0x0E76, VOX_LEVEL,                   10, 1),
+#endif
 	EE(0x0E77, MIC_SENSITIVITY,              5, 4),
 	EE(0x0E79, CHANNEL_DISPLAY_MODE,         4, MDF_FREQUENCY),
 	EE(0x0E7A, CROSS_BAND_RX_TX,             3, CROSS_BAND_OFF),
@@ -81,8 +85,14 @@ static const struct {
 	EE(0x0E95, SCAN_RESUME_MODE,             3, SCAN_RESUME_CO),
 	EE(0x0E96, AUTO_KEYPAD_LOCK,             2, false),
 	EE(0x0E97, POWER_ON_DISPLAY_MODE,        4, POWER_ON_DISPLAY_MODE_VOLTAGE),
+#ifdef ENABLE_VOX
+	EE(0x0EA0, VOX_DELAY,                   11, 4),
+#endif
 	EE(0x0EA1, RX_AGC,                       RX_AGC_LEN, RX_AGC_SLOW),
 	EE(0x0EA3, MESSENGER_CONFIG,             0, 0),
+#if defined(ENABLE_ALARM) || defined(ENABLE_TX1750)
+	EE(0x0EA8, ALARM_MODE,                   2, ALARM_MODE_SITE),
+#endif
 	EE(0x0EA9, ROGER,                        3, ROGER_MODE_OFF),
 	EE(0x0EAB, TX_VFO,                       2, 0),
 	EE(0x0EAC, BATTERY_TYPE,                 BATTERY_TYPE_UNKNOWN, BATTERY_TYPE_1600_MAH),
@@ -167,6 +177,16 @@ void SETTINGS_Load(void)
 	if (gEeprom.RX_OFFSET > RX_OFFSET_MAX)
 		gEeprom.RX_OFFSET = 0;
 
+	#ifdef ENABLE_PWRON_PASSWORD
+		// The password is stored together with its complement: without it, it's
+		// something left there by another firmware, that could lock the radio.
+		uint32_t pw[2];
+		memcpy(pw, &D(0x0E98), sizeof(pw));
+		gEeprom.POWER_ON_PASSWORD = pw[0];
+		if (pw[0] > PASSWORD_OFF || pw[1] != ~pw[0])
+			gEeprom.POWER_ON_PASSWORD = PASSWORD_OFF;
+	#endif
+
 	LoadDtmf(gEeprom.DTMF_UP_CODE,   &D(0x0EF8), "12345");
 	LoadDtmf(gEeprom.DTMF_DOWN_CODE, &D(0x0F08), "54321");
 
@@ -228,6 +248,11 @@ static void Save(unsigned int first, unsigned int last)
 			memcpy(&D(0x0E88), &gEeprom.FM_FrequencyPlaying, 2);
 		#endif
 		memcpy(&D(RX_OFFSET_ADDR), &gEeprom.RX_OFFSET, 4);
+		#ifdef ENABLE_PWRON_PASSWORD
+			const uint32_t pw[2] = {gEeprom.POWER_ON_PASSWORD, ~gEeprom.POWER_ON_PASSWORD};
+			memcpy(&D(0x0E98), pw, sizeof(pw));
+			D(0x0EA2) = 0;   // wrong attempts of the other firmwares: with 3 they erase the radio
+		#endif
 		#ifdef ENABLE_ENCRYPTION
 			memcpy(&D(0x0F30), gEeprom.ENC_KEY, sizeof(gEeprom.ENC_KEY));
 			gRecalculateEncKey = true;

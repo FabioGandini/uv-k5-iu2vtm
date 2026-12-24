@@ -134,6 +134,10 @@ void AUDIO_PlayBeep(BEEP_Type_t Beep)
 
 	AUDIO_AudioPathOff();
 
+	#ifdef ENABLE_VOX
+		gVoxResumeCountdown = 80;    // the beep must not start the VOX
+	#endif
+
 	SYSTEM_DelayMs(5);
 	BK4819_TurnsOffTones_TurnsOnRX();
 	SYSTEM_DelayMs(5);

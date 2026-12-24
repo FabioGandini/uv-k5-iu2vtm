@@ -169,8 +169,6 @@ void Main(void)
 				UI_DisplayLock();
 				bIsInLockScreen = false;
 			}
-			gEeprom.PASSWORD_WRONG_ATTEMPTS = 0;
-			gFlagSaveSettings = true;
 		#endif
 
 		UI_DisplayWelcome();

@@ -51,11 +51,32 @@ static const char L_RX_TX[]  = "OFF\0TX\0RX\0TX/RX";
 
 // same order as gSideFunctionIds[]
 static const char L_KEYS[] =
-	"NONE\0FLASH\nLIGHT\0POWER\0MONITOR\0SCAN\0FM RADIO\0LOCK\nKEYPAD\0SWITCH\nVFO\0"
+	"NONE\0FLASH\nLIGHT\0POWER\0MONITOR\0SCAN\0"
+#ifdef ENABLE_VOX
+	"VOX\0"
+#endif
+#ifdef ENABLE_ALARM
+	"ALARM\0"
+#endif
+	"FM RADIO\0"
+#ifdef ENABLE_TX1750
+	"1750HZ\0"
+#endif
+	"LOCK\nKEYPAD\0SWITCH\nVFO\0"
 	"VFO/MR\0SWITCH\nDEMODUL\0SWITCH\nBANDWID\0SPECTRUM";
 const uint8_t gSideFunctionIds[] = {
 	ACTION_OPT_NONE, ACTION_OPT_FLASHLIGHT, ACTION_OPT_POWER, ACTION_OPT_MONITOR, ACTION_OPT_SCAN,
-	ACTION_OPT_FM, ACTION_OPT_KEYLOCK, ACTION_OPT_A_B, ACTION_OPT_VFO_MR,
+#ifdef ENABLE_VOX
+	ACTION_OPT_VOX,
+#endif
+#ifdef ENABLE_ALARM
+	ACTION_OPT_ALARM,
+#endif
+	ACTION_OPT_FM,
+#ifdef ENABLE_TX1750
+	ACTION_OPT_1750,
+#endif
+	ACTION_OPT_KEYLOCK, ACTION_OPT_A_B, ACTION_OPT_VFO_MR,
 	ACTION_OPT_SWITCH_DEMODUL, ACTION_OPT_BANDWIDTH, ACTION_OPT_SPECTRUM
 };
 #define KEYS_MAX (sizeof(gSideFunctionIds) - 1)
@@ -104,9 +125,19 @@ const t_menu_item MenuList[] =
 	{"Roger",  MENU_ROGER,         "OFF\0ROGER\0MDC", 2, EE(ROGER), A_SAVE},
 	{"SqTone", MENU_SQL_TONE,      NULL,      ARRAY_SIZE(CTCSS_Options) - 1, EE(SQL_TONE), A_RELOAD},
 	{"1 Call", MENU_1_CALL,        NULL,      MR_CHANNEL_LAST, EE(CHAN_1_CALL), A_SAVE},
+#ifdef ENABLE_ALARM
+	{"AlarmT", MENU_AL_MOD,        "SITE\0TONE", 1, EE(ALARM_MODE), A_SAVE},
+#endif
 	{"D Live", MENU_D_LIVE_DEC,    L_OFF_ON,  1,   EE(SET_live_DTMF_decoder), A_RECONF},
+#ifdef ENABLE_VOX
+	{"VOXSen", MENU_VOX,           NULL,      10,  SPECIAL, A_RECONF},           // 0 = OFF
+	{"VOXDel", MENU_VOX_DELAY,     NULL,      10,  EE(VOX_DELAY), A_RECONF},
+#endif
 	{"BatVol", MENU_VOL,           NULL,      0,   SPECIAL, 0},
 	{"RxMode", MENU_TDR,           "MAIN\nONLY\0DUAL RX\nRESPOND\0CROSS\nBAND\0MAIN TX\nDUAL RX", 3, SPECIAL, 0},
+#ifdef ENABLE_PWRON_PASSWORD
+	{"Passwd", MENU_PASSWORD,      NULL,      0,   SPECIAL, 0},                  // power on password
+#endif
 	{"EncKey", MENU_ENC_KEY,       NULL,      0,   SPECIAL, 0},
 	{"MsgEnc", MENU_MSG_ENC,       L_OFF_ON,  1,   BIT(2), A_SAVE},
 	{"MsgRx",  MENU_MSG_RX,        L_OFF_ON,  1,   BIT(0), A_SAVE},
@@ -253,6 +284,22 @@ static void DisplayValue(const t_menu_item *item)
 			sprintf(String, "%u.%uHz", CTCSS_Options[i] / 10, CTCSS_Options[i] % 10);
 			break;
 		}
+
+		case MENU_VOX:
+			if (sel == 0)
+				goto off;
+			sprintf(String, "%d", sel);
+			break;
+
+		case MENU_PASSWORD:
+			if (gIsInSubMenu && gInputBoxIndex > 0)
+				sprintf(String, "%.4s", INPUTBOX_GetAscii());
+			else
+			if ((uint32_t)sel >= 10000)
+				goto off;
+			else
+				strcpy(String, "****");
+			break;
 
 		case MENU_SCR:
 			if (sel > 0 && gSetting_ScrambleEnable)

@@ -1,12 +1,17 @@
-# Compact version (branch `k5-slim`)
-Same functions and EEPROM layout as `nunu-unified` (the CHIRP driver does not change), about 9400 bytes of flash recovered (10.6 KB free).
+# Compact version (branch `k5-slim-funzioni`)
+Same functions and EEPROM layout as `nunu-unified`, plus the stock functions that did not fit any more: VOX, alarm, 1750 Hz tone and power on password. About 8.4 KB of flash are still free. (Branch `k5-slim` is the same without the four functions.)
+
+* VOX: menu `VOXSen` (OFF, 1-10) and `VOXDel` (0-10), or programmable key `VOX`. `F`+`7` stays on the scan lists.
+* Alarm: programmable key `ALARM`, menu `AlarmT`: `SITE` sounds only on the radio (default), `TONE` also transmits.
+* 1750 Hz: programmable key `1750HZ`, any key stops it. Side key 2 while transmitting works as before.
+* Password: menu `Passwd`, 4 digits, UP or DOWN for OFF. After a wrong password the radio waits 5 seconds: it does not erase the memory after 3 attempts like the stock firmware. A password left in the EEPROM by another firmware is ignored. There is no way around a forgotten one from the keypad: flash the branch `k5-slim` (no password) to use the radio again.
 
 * `ui/menu.c`: the menu is a table. A setting that is an `uint8_t` of `gEeprom` or of the VFO needs one line in `MenuList[]`.
 * `settings.c`: the settings in the EEPROM are a table too, one line for load and save. Only the blocks that changed are written.
 * `globals.h`: the global flags are in one structure, the names are the same as before (macros).
 * `driver/bk4819.c`: `BK4819_WriteTable()` for constant register sequences.
 * `helper/fmt.c` (sprintf), `driver/rt.S` (division) and `helper/crypto.c` (ChaCha20) replace the libraries.
-* The Makefile stops with a message for the stock features that are not included any more (VOX, alarm, 1750 Hz, AirCopy, NOAA, voice, DTMF calling...).
+* The Makefile stops with a message for the stock features that are not included any more (AirCopy, NOAA, voice, DTMF calling...).
 
 # Open re-implementation of the Quansheng UV-K5 v2.1.27 firmware
 
@@ -195,9 +200,9 @@ ENABLE_FMRADIO                     := 1       WBFM VHF broadcast band receiver
 ENABLE_NOAA                        := 0       everything NOAA (only of any use in the USA)
 ENABLE_VOICE                       := 0       want to hear voices ?
 ENABLE_VOX                         := 1
-ENABLE_ALARM                       := 0       TX alarms
-ENABLE_TX1750                      := 0       side key 1750Hz TX tone (older style repeater access)
-ENABLE_PWRON_PASSWORD              := 0       power-on password stuff
+ENABLE_ALARM                       := 1       TX alarms
+ENABLE_TX1750                      := 1       side key 1750Hz TX tone (older style repeater access)
+ENABLE_PWRON_PASSWORD              := 1       power-on password stuff
 ENABLE_DTMF_CALLING                := 0       DTMF calling fuctionality, sending calls, receiving calls, group calls, contacts list etc.
 
 ENABLE_BIG_FREQ                    := 1       big font frequencies (like original QS firmware)

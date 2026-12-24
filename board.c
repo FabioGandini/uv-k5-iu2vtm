@@ -641,7 +641,6 @@ void BOARD_FactoryReset(bool bIsAll)
 		gEeprom.RX_OFFSET = 0;
 		#ifdef ENABLE_PWRON_PASSWORD
 			gEeprom.POWER_ON_PASSWORD = PASSWORD_OFF;
-			gEeprom.PASSWORD_WRONG_ATTEMPTS = 0;
 		#endif
 		SETTINGS_SaveSettings();
 		// set the first few memory channels

@@ -232,11 +232,6 @@ static void processFKeyFunction(const KEY_Code_t Key, const bool beep)
 				gRequestDisplayScreen = DISPLAY_MAIN;
 #endif
 			}
-			else {
-#ifdef ENABLE_VOX
-				toggle_chan_scanlist();
-#endif
-			}
 
 			break;
 
@@ -245,11 +240,8 @@ static void processFKeyFunction(const KEY_Code_t Key, const bool beep)
 			break;
 
 		case KEY_7:
-#ifdef ENABLE_VOX
-			ACTION_Vox();
-#else
+			// also with the VOX (menu or programmable key) F+7 stays on the scan lists
 			toggle_chan_scanlist();
-#endif
 			break;
 
 		case KEY_8:
