@@ -24,6 +24,7 @@
 #include "driver/systick.h"
 
 // set a line and wait 1 us
+__attribute__((optimize("O2")))  // the time needed to read the 200 channels at power on
 static void Line(uint8_t Pin, bool High)
 {
 	if (High)
