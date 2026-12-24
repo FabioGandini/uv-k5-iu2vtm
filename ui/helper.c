@@ -254,14 +254,14 @@ unsigned int UI_PrintName(const char *s, unsigned int x, unsigned int y, unsigne
 			p += w;
 			w  = (gFontNameWidth[i / 2] >> ((i & 1u) * 4)) & 15u;
 		}
-		const unsigned int cell = digit ? 6 : w;
+		const unsigned int cell = digit ? 7 : w;
 		for (unsigned int i = 0; i < w; i++)
 		{
 			unsigned int v = p[i];
 			if (bold)
 			{
 				if (*s == 'g' || *s == 'p' || *s == 'q' || *s == 'y')       // 1 pixel higher
-					v |= (v & 0x0004u) << 1 | (v & 0x0500u) >> 1;
+					v |= (v & 0x0004u) << 1 | (v & 0x0100u) >> 1;
 				else
 				if (digit || (*s >= 'A' && *s <= 'Z') || (*s >= 'a' && *s <= 'z'))
 					v |= (v & 0x0019u) << 1 | (v & 0x0220u) >> 1;

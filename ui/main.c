@@ -202,11 +202,11 @@ static void PrintBigFrequency(const char *s, unsigned int y)
 }
 
 // under the name: the last 2 digits only when they are not 0
-static void PrintFrequency(uint32_t frequency, unsigned int y)
+static void PrintFrequency(uint32_t frequency, unsigned int y, unsigned int gap)
 {
 	char s[12];
 	sprintf(s, "%u.%03u", frequency / 100000, (frequency % 100000) / 100);
-	const unsigned int x = UI_PrintName(s, X_CENTER, y, 2, false);
+	const unsigned int x = UI_PrintName(s, X_CENTER, y, gap, false);
 	sprintf(s, "%02u", frequency % 100);
 	if (frequency % 100)
 		UI_PrintLabel(s, x, y + 3, false);
@@ -260,8 +260,8 @@ void UI_DisplayMain(void)
 			if(gScanRangeStart) {
 				UI_PrintLabel("SCAN", 0, y + 3, false);
 				UI_PrintLabel("RNG",  0, y + 15, false);
-				PrintFrequency(gScanRangeStart, y);
-				PrintFrequency(gScanRangeStop, y + 12);
+				PrintFrequency(gScanRangeStart, y, 2);
+				PrintFrequency(gScanRangeStop, y + 12, 2);
 				continue;
 			}
 #endif
@@ -365,12 +365,34 @@ void UI_DisplayMain(void)
 			name = String;
 		}
 
+		// reverse and scan list, beside the name
+		bool       scrambler = vfo->SCRAMBLING_TYPE > 0 && gSetting_ScrambleEnable;
+		char       right[8];
+		{
+			char *p = right;
+			if (vfo->FrequencyReverse)
+				*p++ = 'R';
+			*p = 0;
+			if (IS_MR_CHANNEL(channel) && gMR_ChannelAttributes[channel].scanlist > 0)
+				sprintf(p, "%u", gMR_ChannelAttributes[channel].scanlist);
+		}
+		bool below = false;     // the name takes the row: they go beside the bandwidth
+
 		if (name != NULL)
-		{	// the name is bold while waiting. White on black it already looks heavier: normal
-			const unsigned int gap = (UI_PrintName(name, LCD_WIDTH, y, 2, false) > LCD_WIDTH + 82) ? 1 : 2;
+		{	// the name is bold while waiting. White on black it already looks heavier: normal.
+			// The letters are closer only when a long name does not fit
+			const unsigned int gap = (UI_PrintName(name, LCD_WIDTH, y, 2, false) > LCD_WIDTH + 96) ? 1 : 2;
+			x     = UI_PrintName(name, LCD_WIDTH, y, gap, false) - LCD_WIDTH;
+			below = (right[0] || scrambler) && x > ((scrambler || right[1]) ? 80 : 86);
+			if (below && scrambler)
+			{	// S instead of SCR
+				memmove(right + 1, right, sizeof(right) - 1);
+				right[0]  = 'S';
+				scrambler = false;
+			}
 			UI_PrintName(name, X_CENTER, y, gap, !(rx && gEeprom.RX_VFO == vfo_num));
 			if (state != VFO_STATE_NORMAL || gEeprom.CHANNEL_DISPLAY_MODE == MDF_NAME_FREQ)
-				PrintFrequency(frequency, y + 12);
+				PrintFrequency(frequency, y + 12, (below && frequency % 100) ? 1 : 2);
 		}
 		else
 		{
@@ -412,29 +434,25 @@ void UI_DisplayMain(void)
 		// ************ right: scrambler, reverse and scan list, bandwidth.
 		// The big digits take the row: with them these are below, in the center
 
-		const bool scrambler = vfo->SCRAMBLING_TYPE > 0 && gSetting_ScrambleEnable;
 		if (scrambler)
 			GUI_DisplaySmallest("SCR", name ? 114 : 58, name ? y - 1 : y + 16, false, true);
-
-		{
-			char *p = String;
-			if (vfo->FrequencyReverse)
-				*p++ = 'R';
-			*p = 0;
-			if (IS_MR_CHANNEL(channel) && gMR_ChannelAttributes[channel].scanlist > 0)
-				sprintf(p, "%u", gMR_ChannelAttributes[channel].scanlist);
-			if (name == NULL)
-				UI_PrintLabel(String, X_CENTER + 2, y + 15, false);
-			else
-				UI_PrintLabelRight(String, X_RIGHT, y + (scrambler ? 5 : 3));
-		}
 
 		{
 			const char *bw = STR_Pick(bwNames, vfo->CHANNEL_BANDWIDTH);
 			while (*bw == ' ')
 				bw++;
-			UI_PrintLabelRight(bw, X_RIGHT, y + 15);
+			// beside the scan list there is place for 3 characters: 12k is 12.5k, 8k 8.33k, 6k 6.25k
+			sprintf(String, below ? "%.*sk" : "%.*s", below ? ((bw[1] >= '0' && bw[1] <= '9') ? 2 : 1) : 5, bw);
+			UI_PrintLabelRight(String, X_RIGHT, y + 15);
+			x = UI_PrintLabel(String, LCD_WIDTH, y, false) - LCD_WIDTH;
 		}
+
+		if (name == NULL)
+			UI_PrintLabel(right, X_CENTER + 2, y + 15, false);
+		else if (!below)
+			UI_PrintLabelRight(right, X_RIGHT, y + (scrambler ? 5 : 3));
+		else
+			UI_PrintLabelRight(right, X_RIGHT - 2 - x, y + 15);
 
 		// ************ white on black the VFO that is receiving
 
