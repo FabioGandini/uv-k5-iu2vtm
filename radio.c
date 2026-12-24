@@ -252,6 +252,12 @@ void RADIO_ConfigureChannel(const unsigned int VFO, const unsigned int configure
 			pVfo->CHANNEL_BANDWIDTH = !!((d4 >> 1) & 1u);
 			pVfo->OUTPUT_POWER      =   ((d4 >> 2) & 3u);
 			pVfo->BUSY_CHANNEL_LOCK = !!((d4 >> 4) & 1u);
+			if (pVfo->OUTPUT_POWER > OUTPUT_POWER_HIGH)
+			{	// not a valid power: the CHIRP driver wrote it in 3 bits, 7 for the high one (3 a low one).
+				// There is no calibration for it, the final stage would get the maximum drive
+				pVfo->OUTPUT_POWER      = pVfo->BUSY_CHANNEL_LOCK ? OUTPUT_POWER_HIGH : OUTPUT_POWER_LOW;
+				pVfo->BUSY_CHANNEL_LOCK = false;
+			}
 			if(pVfo->CHANNEL_BANDWIDTH != BK4819_FILTER_BW_WIDE)
 				pVfo->CHANNEL_BANDWIDTH = ((d4 >> 5) & 3u) + 1;
 		}	

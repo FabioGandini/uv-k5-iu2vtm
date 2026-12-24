@@ -133,7 +133,7 @@ DEBUG_SHOW_OBFUSCATED_COMMANDS = False
 DEBUG_SHOW_MEMORY_ACTIONS = False
 
 # TODO: remove the driver version when it's in mainline chirp 
-DRIVER_VERSION = "Quansheng UV-K5/K6/5R driver ver: 2025/06/27 (c) EGZUMER + F4HWN v4.1.0"
+DRIVER_VERSION = "Quansheng UV-K5/K6/5R driver ver: 2026/12/25 (c) EGZUMER + F4HWN v4.1.0"
 FIRMWARE_VERSION_UPDATE = "https://github.com/armel/uv-k5-firmware-custom/releases"
 
 CHIRP_DRIVER_VERSION_UPDATE = "https://github.com/armel/uv-k5-chirp-driver/releases"
@@ -173,9 +173,9 @@ struct {
 
 // 0x0C
   u8 __UNUSED1:1,
-  txLock:1,
+  narrower:2,
   busyChLockout:1,
-  txpower:3,
+  txpower:2,
   bandwidth:1,
   freq_reverse:1;
 
@@ -501,14 +501,11 @@ FLAGS1_OFFSET_NONE = 0b00
 FLAGS1_OFFSET_MINUS = 0b10
 FLAGS1_OFFSET_PLUS = 0b01
 
-POWER_HIGH = 0b111
-POWER_MEDIUM = 0b110
-POWER_LOW5 = 0b101
-POWER_LOW4 = 0b100
-POWER_LOW3 = 0b011
-POWER_LOW2 = 0b010
-POWER_LOW1 = 0b001
-POWER_USER = 0b000
+# IU2VTM: this firmware keeps the power in 2 bits (F4HWN in 3). 3 is not valid:
+# it was written by the previous versions of this driver for the high power
+POWER_LOW = 0
+POWER_MEDIUM = 1
+POWER_HIGH = 2
 
 # SET_LOW_POWER f4hwn
 SET_LOW_LIST = [ "< 20mW", "125mW", "250mW", "500mW", "1W", "2W", "5W"]
@@ -536,15 +533,9 @@ MSG_MOD_LIST = ["FSK 450 (not used)", "FSK 700 (not used)", "AFSK 1200"]
 PTTID_LIST = ["OFF", "UP CODE", "DOWN CODE", "UP+DOWN CODE", "APOLLO QUINDAR"]
 
 # power          
-UVK5_POWER_LEVELS = [chirp_common.PowerLevel("USER = < 20mW to 5W", watts=0.000),
-                     chirp_common.PowerLevel("LOW 1 = < 20mW", watts=0.020),
-                     chirp_common.PowerLevel("LOW 2 = 125mW", watts=0.125),
-                     chirp_common.PowerLevel("LOW 3 = 250mW", watts=0.250),
-                     chirp_common.PowerLevel("LOW 4 = 500mW", watts=0.500),
-                     chirp_common.PowerLevel("LOW 5 = 1W", watts=1.00),
-                     chirp_common.PowerLevel("MID = 2W",  watts=2.00),
-                     chirp_common.PowerLevel("HIGH = 5W", watts=5.00),
-                     ]
+UVK5_POWER_LEVELS = [chirp_common.PowerLevel("LOW", watts=0.50),
+                     chirp_common.PowerLevel("MID", watts=2.00),
+                     chirp_common.PowerLevel("HIGH", watts=5.00)]
 
 # scrambler
 SCRAMBLER_LIST = ["OFF", "2600Hz", "2700Hz", "2800Hz", "2900Hz", "3000Hz",
@@ -1305,12 +1296,8 @@ class IU2VTMRadioK5(chirp_common.CloneModeRadio):
         if is_empty:
             mem.empty = True
             # set some sane defaults:
-            mem.power = UVK5_POWER_LEVELS[2]
+            mem.power = UVK5_POWER_LEVELS[POWER_LOW]
             mem.extra = RadioSettingGroup("Extra", "extra")
-
-            val = RadioSettingValueList(SET_OFF_ON_LIST)
-            rs = RadioSetting("txLock", "TXLock", val)
-            mem.extra.append(rs)
 
             val = RadioSettingValueBoolean(False)
             rs = RadioSetting("busyChLockout", "BusyCL", val)
@@ -1391,22 +1378,7 @@ class IU2VTMRadioK5(chirp_common.CloneModeRadio):
             mem.tuning_step = 2.5
 
         # power
-        if _mem.txpower == POWER_HIGH:
-            mem.power = UVK5_POWER_LEVELS[7]
-        elif _mem.txpower == POWER_MEDIUM:
-            mem.power = UVK5_POWER_LEVELS[6]
-        elif _mem.txpower == POWER_LOW5:
-            mem.power = UVK5_POWER_LEVELS[5]
-        elif _mem.txpower == POWER_LOW4:
-            mem.power = UVK5_POWER_LEVELS[4]
-        elif _mem.txpower == POWER_LOW3:
-            mem.power = UVK5_POWER_LEVELS[3]
-        elif _mem.txpower == POWER_LOW2:
-            mem.power = UVK5_POWER_LEVELS[2]
-        elif _mem.txpower == POWER_LOW1:
-            mem.power = UVK5_POWER_LEVELS[1]
-        else:
-            mem.power = UVK5_POWER_LEVELS[0]
+        mem.power = UVK5_POWER_LEVELS[min(int(_mem.txpower), POWER_HIGH)]
 
         # We'll consider any blank (i.e. 0MHz frequency) to be empty
         if (_mem.freq == 0xffffffff) or (_mem.freq == 0):
@@ -1416,15 +1388,9 @@ class IU2VTMRadioK5(chirp_common.CloneModeRadio):
 
         mem.extra = RadioSettingGroup("Extra", "extra")
 
-        # TXLock
-        enc = list_def(_mem.txLock, SET_OFF_ON_LIST, 0)
-        val = RadioSettingValueList(SET_OFF_ON_LIST, None, enc)
-        rs = RadioSetting("txLock", "TX Lock  (TXLock)", val)
-        rs.set_doc('TXLock: If the TX is permit on this channel, allow TX')
-        mem.extra.append(rs)
-
         # BusyCL
-        val = RadioSettingValueBoolean(_mem.busyChLockout)
+        val = RadioSettingValueBoolean(
+            _mem.busyChLockout and _mem.txpower <= POWER_HIGH)
         rs = RadioSetting("busyChLockout", "Busy Ch Lockout (BusyCL)", val)
         rs.set_doc('BusyCL: If the channel is Busy, do not allow TX')
         mem.extra.append(rs)
@@ -3546,6 +3512,10 @@ class IU2VTMRadioK5(chirp_common.CloneModeRadio):
         if memory.mode == "USB":
             _mem_chan.bandwidth = 1  # narrow
 
+        # 12.5k for a new channel, else the filter chosen on the radio stays
+        if _mem_chan.freq in (0, 0xffffffff):
+            _mem_chan.narrower = 0
+
         # frequency/offset
         _mem_chan.freq = memory.freq/10
         _mem_chan.offset = memory.offset/10
@@ -3575,22 +3545,10 @@ class IU2VTMRadioK5(chirp_common.CloneModeRadio):
         _mem_chan.step = STEPS.index(memory.tuning_step)
 
         # tx power
-        if str(memory.power) == str(UVK5_POWER_LEVELS[7]):
-            _mem_chan.txpower = POWER_HIGH
-        elif str(memory.power) == str(UVK5_POWER_LEVELS[6]):
-            _mem_chan.txpower = POWER_MEDIUM
-        elif str(memory.power) == str(UVK5_POWER_LEVELS[5]):
-            _mem_chan.txpower = POWER_LOW5
-        elif str(memory.power) == str(UVK5_POWER_LEVELS[4]):
-            _mem_chan.txpower = POWER_LOW4
-        elif str(memory.power) == str(UVK5_POWER_LEVELS[3]):
-            _mem_chan.txpower = POWER_LOW3
-        elif str(memory.power) == str(UVK5_POWER_LEVELS[2]):
-            _mem_chan.txpower = POWER_LOW2
-        elif str(memory.power) == str(UVK5_POWER_LEVELS[1]):
-            _mem_chan.txpower = POWER_LOW1
-        else:
-            _mem_chan.txpower = POWER_USER
+        _mem_chan.txpower = POWER_LOW
+        for i, level in enumerate(UVK5_POWER_LEVELS):
+            if str(memory.power) == str(level):
+                _mem_chan.txpower = i
 
         # -------- EXTRA SETTINGS
 
@@ -3599,7 +3557,6 @@ class IU2VTMRadioK5(chirp_common.CloneModeRadio):
                 return int(memory.extra[name].value)
             return def_val
 
-        _mem_chan.txLock = get_setting("txLock", 0)
         _mem_chan.busyChLockout = get_setting("busyChLockout", False)
         _mem_chan.dtmf_pttid = get_setting("pttid", 0)
         _mem_chan.freq_reverse = get_setting("frev", False)
