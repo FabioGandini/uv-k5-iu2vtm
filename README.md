@@ -1,5 +1,5 @@
 # Compact version (branch `k5-slim`)
-Same functions and EEPROM layout as `nunu-unified` (the CHIRP driver does not change), about 9.5 KB of flash recovered.
+Same functions and EEPROM layout as `nunu-unified` (the CHIRP driver does not change), about 9400 bytes of flash recovered (10.6 KB free).
 
 * `ui/menu.c`: the menu is a table. A setting that is an `uint8_t` of `gEeprom` or of the VFO needs one line in `MenuList[]`.
 * `settings.c`: the settings in the EEPROM are a table too, one line for load and save. Only the blocks that changed are written.
