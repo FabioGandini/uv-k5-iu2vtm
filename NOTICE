@@ -1,0 +1,23 @@
+IU2VTM firmware for Quansheng UV-K5 V1
+======================================
+
+This product includes software originally developed by Dual Tachyon
+(https://github.com/DualTachyon/uv-k5-firmware) and work by, among others:
+
+  OneOfEleven
+  fagci
+  Egzumer
+  joaquimorg
+  kamilsss655
+  ntoivola
+  Gogu-Qs / GOGUFW
+
+The messenger and its ping work with the ones of the IU2VTM firmware for the
+UV-K1. There, parts of the BK4829 Messenger RX/re-arm strategy and channel-busy handling
+were informed by the GOGUFW Messenger project. GOGUFW's earlier Messenger
+and multi-radio Range Check implementation also served as a reference:
+
+  https://github.com/Gogu-Qs/GOGUFW-UV-K1-Messenger
+
+This file is for attribution only and does not modify the terms of the
+Apache License, Version 2.0. It does not imply endorsement by the people named.
