@@ -159,6 +159,8 @@ Per le liste dopo la 9: `0` = 10, `*` = 11, `F` = 12, `MENU` = 13, `SU` = 14, `G
 | [`iu2vtm-k5v1-display.packed.bin`](download/iu2vtm-k5v1-display.packed.bin) | **nuovo, caratteri grandi** |
 | [`iu2vtm-k5v1-classic-display.packed.bin`](download/iu2vtm-k5v1-classic-display.packed.bin) | quello precedente, con le stesse funzioni |
 
+Tutte le versioni sono nelle [Releases](https://github.com/FabioGandini/uv-k5-iu2vtm/releases).
+
 1. Salva calibrazione e configurazione della radio.
 2. Spegni la radio, tieni premuto `PTT` e accendila: è in modalità aggiornamento.
 3. Scrivi il file `.packed.bin` con il solito programma di aggiornamento della UV-K5.

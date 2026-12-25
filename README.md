@@ -159,6 +159,8 @@ For the lists after the 9th: `0` = 10, `*` = 11, `F` = 12, `MENU` = 13, `UP` = 1
 | [`iu2vtm-k5v1-display.packed.bin`](download/iu2vtm-k5v1-display.packed.bin) | **new, large characters** |
 | [`iu2vtm-k5v1-classic-display.packed.bin`](download/iu2vtm-k5v1-classic-display.packed.bin) | the previous one, with the same functions |
 
+All the versions are in the [Releases](https://github.com/FabioGandini/uv-k5-iu2vtm/releases).
+
 1. Save calibration and configuration of the radio.
 2. Switch the radio off, hold `PTT` and switch it on: it is in flash mode.
 3. Write the `.packed.bin` file with the usual UV-K5 flashing program.
