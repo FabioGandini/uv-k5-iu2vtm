@@ -8,7 +8,7 @@
 
 It talks to its twin for the [UV-K1 / UV-K5 V3](https://github.com/FabioGandini/iu2vtm-quansheng-k1-messenger-double-spectrum): same screens, same keys, same messages.
 
-**[⬇ Download](download/iu2vtm-k5v1-display.packed.bin)** · [Features](#features) · [Screens](#screens) · [Messenger](#messenger) · [Spectrum](#spectrum) · [Install](#install)
+**[⬇ Download](https://github.com/FabioGandini/uv-k5-iu2vtm/releases/latest/download/iu2vtm-k5v1-display.packed.bin)** · [Features](#features) · [Screens](#screens) · [Messenger](#messenger) · [Spectrum](#spectrum) · [Install](#install)
 
 > [!WARNING]
 > Experimental firmware, use it at your own risk. Save the calibration and the configuration of the radio before you start. Most checks were made in a simulator, not on many different radios.
@@ -53,7 +53,7 @@ It talks to its twin for the [UV-K1 / UV-K5 V3](https://github.com/FabioGandini/
 | `F` `0` | FM broadcast radio | `F` `6` | power |
 | `F` `1` | copy the channel to the VFO | `F` `7` | scan list of the channel |
 | `F` `2` | other VFO | **`F` `8`** | **spectrum** |
-| `F` `3` | VFO or memories | `F` `9` | call channel |
+| `F` `3` | VFO or memories | `F` `9` | favourite channel (`1 Call`) |
 | `F` `4` | frequency and tone finder | `MENU` held | **messenger** |
 
 ## Screens
@@ -156,15 +156,17 @@ For the lists after the 9th: `0` = 10, `*` = 11, `F` = 12, `MENU` = 13, `UP` = 1
 
 | File | Display |
 |:--|:--|
-| [`iu2vtm-k5v1-display.packed.bin`](download/iu2vtm-k5v1-display.packed.bin) | **new, large characters** |
-| [`iu2vtm-k5v1-classic-display.packed.bin`](download/iu2vtm-k5v1-classic-display.packed.bin) | the previous one, with the same functions |
+| [`iu2vtm-k5v1-display.packed.bin`](https://github.com/FabioGandini/uv-k5-iu2vtm/releases/latest/download/iu2vtm-k5v1-display.packed.bin) | **new, large characters** |
+| [`iu2vtm-k5v1-classic-display.packed.bin`](https://github.com/FabioGandini/uv-k5-iu2vtm/releases/latest/download/iu2vtm-k5v1-classic-display.packed.bin) | the previous one, with the same functions |
+
+All the versions are in the [Releases](https://github.com/FabioGandini/uv-k5-iu2vtm/releases).
 
 1. Save calibration and configuration of the radio.
 2. Switch the radio off, hold `PTT` and switch it on: it is in flash mode.
 3. Write the `.packed.bin` file with the usual UV-K5 flashing program.
 4. Hold `MENU` to open the messenger, then hold `DOWN` to write your callsign.
 
-**CHIRP:** use [the driver of this firmware](https://github.com/FabioGandini/uv-k5-iu2vtm/tree/k5-display/chirp) (*File → Load Module*), still experimental. Other drivers write the power in a different way: the radio would transmit at the wrong level.
+**CHIRP:** use [the driver of this firmware](https://github.com/FabioGandini/uv-k5-iu2vtm/tree/main/chirp) (*File → Load Module*), still experimental. Other drivers write the power in a different way: the radio would transmit at the wrong level.
 
 > [!NOTE]
 > For the **UV-K5 V1** (DP32G030 processor) only. For the UV-K1 and UV-K5 V3 there is [the other firmware](https://github.com/FabioGandini/iu2vtm-quansheng-k1-messenger-double-spectrum).
@@ -173,10 +175,8 @@ For the lists after the 9th: `0` = 10, `*` = 11, `F` = 12, `MENU` = 13, `UP` = 1
 
 | Branch | Content |
 |:--|:--|
-| [`k5-display`](https://github.com/FabioGandini/uv-k5-iu2vtm/tree/k5-display) | new display (the firmware of this page) |
-| [`k5-slim-funzioni`](https://github.com/FabioGandini/uv-k5-iu2vtm/tree/k5-slim-funzioni) | previous display |
-| [`nunu-unified`](https://github.com/FabioGandini/uv-k5-iu2vtm/tree/nunu-unified) | NUNU base before the size reduction |
-| [`main`](https://github.com/FabioGandini/uv-k5-iu2vtm/tree/main) | F4HWN code, not used by this firmware |
+| [`main`](https://github.com/FabioGandini/uv-k5-iu2vtm/tree/main) | the firmware of this page |
+| [`k5-slim-funzioni`](https://github.com/FabioGandini/uv-k5-iu2vtm/tree/k5-slim-funzioni) | the same with the previous display |
 
 To build it: `make`, with arm-none-eabi-gcc. The previous page is [here](README.previous.md).
 
