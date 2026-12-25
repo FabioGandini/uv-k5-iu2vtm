@@ -1,5 +1,8 @@
-/* Copyright 2023 Dual Tachyon
+/* Original work Copyright 2023 Dual Tachyon
  * https://github.com/DualTachyon
+ *
+ * Modified work Copyright 2024 kamilsss655
+ * https://github.com/kamilsss655
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,12 +20,12 @@
 #ifndef UI_INPUTBOX_H
 #define UI_INPUTBOX_H
 
+#include "globals.h"
 #include <stdint.h>
 
 #include "driver/keyboard.h"
 
 extern char    gInputBox[8];
-extern uint8_t gInputBoxIndex;
 
 void INPUTBOX_Append(const KEY_Code_t Digit);
 const char* INPUTBOX_GetAscii();

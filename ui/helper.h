@@ -1,5 +1,8 @@
-/* Copyright 2023 Dual Tachyon
+/* Original work Copyright 2023 Dual Tachyon
  * https://github.com/DualTachyon
+ *
+ * Modified work Copyright 2024 kamilsss655
+ * https://github.com/kamilsss655
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,27 +23,27 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+const char *STR_Pick(const char *list, unsigned int n);
 void UI_GenerateChannelString(char *pString, const uint8_t Channel);
 void UI_GenerateChannelStringEx(char *pString, const bool bShowPrefix, const uint8_t ChannelNumber);
 void UI_PrintString(const char *pString, uint8_t Start, uint8_t End, uint8_t Line, uint8_t Width);
-void UI_PrintStringSmallNormal(const char *pString, uint8_t Start, uint8_t End, uint8_t Line);
-void UI_PrintStringSmallBold(const char *pString, uint8_t Start, uint8_t End, uint8_t Line);
-void UI_PrintStringSmallBufferNormal(const char *pString, uint8_t *buffer);
-void UI_PrintStringSmallBufferBold(const char *pString, uint8_t * buffer);
+void UI_PrintStringSmall(const char *pString, uint8_t Start, uint8_t End, uint8_t Line);
+#ifdef ENABLE_SMALL_BOLD
+	void UI_PrintStringSmallBold(const char *pString, uint8_t Start, uint8_t End, uint8_t Line);
+#endif
+void UI_PrintStringSmallBuffer(const char *pString, uint8_t *buffer);
 void UI_DisplayFrequency(const char *string, uint8_t X, uint8_t Y, bool center);
 
 void UI_DisplayPopup(const char *string);
 
-void UI_DrawPixelBuffer(uint8_t (*buffer)[128], uint8_t x, uint8_t y, bool black);
-#ifdef ENABLE_FEAT_F4HWN
-    //void UI_DrawLineDottedBuffer(uint8_t (*buffer)[128], int16_t x1, int16_t y1, int16_t x2, int16_t y2, bool black);
-    void PutPixel(uint8_t x, uint8_t y, bool fill);
-    void PutPixelStatus(uint8_t x, uint8_t y, bool fill);
-    void GUI_DisplaySmallest(const char *pString, uint8_t x, uint8_t y, bool statusbar, bool fill);
-#endif
-void UI_DrawLineBuffer(uint8_t (*buffer)[128], int16_t x1, int16_t y1, int16_t x2, int16_t y2, bool black);
-void UI_DrawRectangleBuffer(uint8_t (*buffer)[128], int16_t x1, int16_t y1, int16_t x2, int16_t y2, bool black);
+void PutPixel(uint8_t x, uint8_t y, bool fill);
+void UI_DrawDottedLineH(uint8_t x1, uint8_t x2, uint8_t y, uint8_t dotSpacing);
+void DrawVLine(int sy, int ey, int nx, bool fill);
+void GUI_DisplaySmallest(const char *pString, uint8_t x, uint8_t y, bool statusbar, bool fill);
 
-void UI_DisplayClear();
+void UI_DrawColumn(unsigned int x, unsigned int y, uint32_t bits, bool invert);
+unsigned int UI_PrintName(const char *s, unsigned int x, unsigned int y, unsigned int gap, bool bold);
+unsigned int UI_PrintLabel(const char *s, unsigned int x, unsigned int y, bool bold);
+void UI_PrintLabelRight(const char *s, unsigned int right, unsigned int y);
 
 #endif

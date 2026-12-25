@@ -1,5 +1,8 @@
-/* Copyright 2023 Dual Tachyon
+/* Original work Copyright 2023 Dual Tachyon
  * https://github.com/DualTachyon
+ *
+ * Modified work Copyright 2024 kamilsss655
+ * https://github.com/kamilsss655
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,11 +21,10 @@
 
 #include <string.h>
 
-#include "ARMCM0.h"
-#include "app/uart.h"
 #include "audio.h"
 #include "driver/keyboard.h"
 #include "driver/st7565.h"
+#include "driver/system.h"
 #include "misc.h"
 #include "settings.h"
 #include "ui/helper.h"
@@ -31,131 +33,72 @@
 
 static void Render(void)
 {
-    unsigned int i;
-    char         String[7];
+	char String[5];
 
-    memset(gStatusLine,  0, sizeof(gStatusLine));
-    UI_DisplayClear();
+	memset(gStatusLine,  0, sizeof(gStatusLine));
+	memset(gFrameBuffer, 0, sizeof(gFrameBuffer));
 
-    UI_PrintString("PASSWORD", 0, 127, 1, 10);
-    for (i = 0; i < 6; i++)
-        String[i] = (gInputBox[i] == 10) ? '-' : 'x';
-    String[6] = 0;
-    UI_PrintString(String, 0, 127, 3, 12);
+	UI_PrintString("LOCK", 0, 127, 1, 10);
+	for (unsigned int i = 0; i < 4; i++)
+		String[i] = (gInputBox[i] == 10) ? '-' : '*';
+	String[4] = 0;
+	UI_PrintString(String, 0, 127, 3, 12);
 
-    ST7565_BlitStatusLine();
-    ST7565_BlitFullScreen();
+	ST7565_BlitStatusLine();
+	ST7565_BlitFullScreen();
 }
 
+// Wait for the right password. The original version erased the whole memory of
+// the radio after 3 wrong attempts: this one only waits 5 seconds after each.
 void UI_DisplayLock(void)
 {
-    KEY_Code_t  Key;
-    BEEP_Type_t Beep;
+	KEY_Code_t   Last  = KEY_INVALID;
+	unsigned int Count = 0;
 
-    gUpdateDisplay = true;
+	gInputBoxIndex = 0;
+	memset(gInputBox, 10, sizeof(gInputBox));
+	Render();
 
-    memset(gInputBox, 10, sizeof(gInputBox));
+	while (1)
+	{
+		SYSTEM_DelayMs(10);
 
-    while (1)
-    {
-        while (!gNextTimeslice) {}
+		const KEY_Code_t Key = KEYBOARD_Poll();
 
-        // TODO: Original code doesn't do the below, but is needed for proper key debounce
+		if (Key != Last)
+		{
+			Last  = Key;
+			Count = 0;
+			continue;
+		}
 
-        gNextTimeslice = false;
+		if (++Count != key_debounce_10ms || Key == KEY_INVALID)
+			continue;
 
-        Key = KEYBOARD_Poll();
+		if (Key <= KEY_9)
+			INPUTBOX_Append(Key);
+		else
+		if (Key == KEY_EXIT && gInputBoxIndex > 0)
+			gInputBox[--gInputBoxIndex] = 10;
 
-        if (gKeyReading0 == Key)
-        {
-            if (++gDebounceCounter == key_debounce_10ms)
-            {
-                if (Key == KEY_INVALID)
-                {
-                    gKeyReading1 = KEY_INVALID;
-                }
-                else
-                {
-                    gKeyReading1 = Key;
+		Render();
+		AUDIO_PlayBeep(BEEP_1KHZ_60MS_OPTIONAL);
 
-                    switch (Key)
-                    {
-                        case KEY_0:
-                        case KEY_1:
-                        case KEY_2:
-                        case KEY_3:
-                        case KEY_4:
-                        case KEY_5:
-                        case KEY_6:
-                        case KEY_7:
-                        case KEY_8:
-                        case KEY_9:
-                            INPUTBOX_Append(Key - KEY_0);
+		if (gInputBoxIndex == 4)
+		{
+			const uint32_t Password = StrToUL(INPUTBOX_GetAscii());
 
-                            if (gInputBoxIndex < 6)   // 6 frequency digits
-                            {
-                                Beep = BEEP_1KHZ_60MS_OPTIONAL;
-                            }
-                            else
-                            {
-                                uint32_t Password;
+			gInputBoxIndex = 0;
+			memset(gInputBox, 10, sizeof(gInputBox));
 
-                                gInputBoxIndex = 0;
-                                Password = StrToUL(INPUTBOX_GetAscii());
+			if (Password == gEeprom.POWER_ON_PASSWORD)
+				return;
 
-                                if ((gEeprom.POWER_ON_PASSWORD) == Password)
-                                {
-                                    AUDIO_PlayBeep(BEEP_1KHZ_60MS_OPTIONAL);
-                                    return;
-                                }
-
-                                memset(gInputBox, 10, sizeof(gInputBox));
-
-                                Beep = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
-                            }
-
-                            AUDIO_PlayBeep(Beep);
-
-                            gUpdateDisplay = true;
-                            break;
-
-                        case KEY_EXIT:
-                            if (gInputBoxIndex > 0)
-                            {
-                                gInputBox[--gInputBoxIndex] = 10;
-                                gUpdateDisplay = true;
-                            }
-
-                            AUDIO_PlayBeep(BEEP_1KHZ_60MS_OPTIONAL);
-
-                        default:
-                            break;
-                    }
-                }
-
-                gKeyBeingHeld = false;
-            }
-        }
-        else
-        {
-            gDebounceCounter = 0;
-            gKeyReading0     = Key;
-        }
-
-#ifdef ENABLE_UART
-        if (UART_IsCommandAvailable())
-        {
-            __disable_irq();
-            UART_HandleCommand();
-            __enable_irq();
-        }
-#endif
-        if (gUpdateDisplay)
-        {
-            Render();
-            gUpdateDisplay = false;
-        }
-    }
+			AUDIO_PlayBeep(BEEP_500HZ_60MS_DOUBLE_BEEP);
+			SYSTEM_DelayMs(5000);
+			Render();
+		}
+	}
 }
 
 #endif

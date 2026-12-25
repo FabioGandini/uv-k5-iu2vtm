@@ -1,5 +1,8 @@
-/* Copyright 2023 Dual Tachyon
+/* Original work Copyright 2023 Dual Tachyon
  * https://github.com/DualTachyon
+ *
+ * Modified work Copyright 2024 kamilsss655
+ * https://github.com/kamilsss655
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,10 +19,6 @@
 
 #ifdef ENABLE_AIRCOPY
 
-//#if !defined(ENABLE_OVERLAY)
-//  #include "ARMCM0.h"
-//#endif
-
 #include "app/aircopy.h"
 #include "audio.h"
 #include "driver/bk4819.h"
@@ -32,243 +31,203 @@
 #include "ui/inputbox.h"
 #include "ui/ui.h"
 
-#ifdef ENABLE_FEAT_F4HWN_SCREENSHOT
-#include "screenshot.h"
-#endif
-
-static const uint16_t Obfuscation[8] = { 0x6C16, 0xE614, 0x912E, 0x400D, 0x3521, 0x40D5, 0x0313, 0x80E9 };
+static const uint16_t Obfuscation[8] = {0x6C16, 0xE614, 0x912E, 0x400D, 0x3521, 0x40D5, 0x0313, 0x80E9};
 
 AIRCOPY_State_t gAircopyState;
-uint16_t gAirCopyBlockNumber;
-uint16_t gErrorsDuringAirCopy;
-uint8_t gAirCopyIsSendMode;
+uint16_t        gAirCopyBlockNumber;
+uint16_t        gErrorsDuringAirCopy;
+uint8_t         gAirCopyIsSendMode;
 
-uint16_t g_FSK_Buffer[36];
+uint16_t        g_FSK_Buffer[36];
 
-static void AIRCOPY_clear()
+void AIRCOPY_SendMessage(void)
 {
-    for (uint8_t i = 0; i < 15; i++)
-    {
-        crc[i] = 0;
-    }
-    #ifdef ENABLE_FEAT_F4HWN_SCREENSHOT
-        getScreenShot(true);
-    #endif
-}
+	unsigned int i;
 
-bool AIRCOPY_SendMessage(void)
-{
-    static uint8_t gAircopySendCountdown = 1;
+	g_FSK_Buffer[1] = (gAirCopyBlockNumber & 0x3FF) << 6;
 
-    if (gAircopyState != AIRCOPY_TRANSFER) {
-        return 1;
-    }
+	EEPROM_ReadBuffer(g_FSK_Buffer[1], &g_FSK_Buffer[2], 64);
 
-    if (--gAircopySendCountdown) {
-        return 1;
-    }
+	g_FSK_Buffer[34] = CRC_Calculate(&g_FSK_Buffer[1], 2 + 64);
 
-    g_FSK_Buffer[1] = (gAirCopyBlockNumber & 0x3FF) << 6;
+	for (i = 0; i < 34; i++)
+		g_FSK_Buffer[i + 1] ^= Obfuscation[i % 8];
 
-    EEPROM_ReadBuffer(g_FSK_Buffer[1], &g_FSK_Buffer[2], 64);
+	if (++gAirCopyBlockNumber >= 0x78)
+		gAircopyState = AIRCOPY_COMPLETE;
 
-    g_FSK_Buffer[34] = CRC_Calculate(&g_FSK_Buffer[1], 2 + 64);
+	RADIO_SetTxParameters();
 
-    for (unsigned int i = 0; i < 34; i++) {
-        g_FSK_Buffer[i + 1] ^= Obfuscation[i % 8];
-    }
+	BK4819_SendFSKData(g_FSK_Buffer);
+	BK4819_SetupPowerAmplifier(0, 0);
+	BK4819_ToggleGpioOut(BK4819_GPIO1_PIN29_PA_ENABLE, false);
 
-    if (++gAirCopyBlockNumber >= 0x78) {
-        gAircopyState = AIRCOPY_COMPLETE;
-        #ifdef ENABLE_FEAT_F4HWN_SCREENSHOT
-            getScreenShot(false);
-        #endif
-        //NVIC_SystemReset();
-    }
-
-    RADIO_SetTxParameters();
-
-    BK4819_SendFSKData(g_FSK_Buffer);
-    BK4819_SetupPowerAmplifier(0, 0);
-    BK4819_ToggleGpioOut(BK4819_GPIO1_PIN29_PA_ENABLE, false);
-
-    gAircopySendCountdown = 30;
-
-    return 0;
+	gAircopySendCountdown = 30;
 }
 
 void AIRCOPY_StorePacket(void)
 {
-    if (gFSKWriteIndex < 36) {
-        return;
-    }
+	uint16_t Status;
 
-    gFSKWriteIndex = 0;
-    gUpdateDisplay = true;
-    uint16_t Status = BK4819_ReadRegister(BK4819_REG_0B);
-    BK4819_PrepareFSKReceive();
+	if (gFSKWriteIndex < 36)
+		return;
 
-    // Doc says bit 4 should be 1 = CRC OK, 0 = CRC FAIL, but original firmware checks for FAIL.
+	gFSKWriteIndex = 0;
+	gUpdateDisplay = true;
+	Status         = BK4819_ReadRegister(BK4819_REG_0B);
+	BK4819_PrepareFSKReceive();
 
-    if ((Status & 0x0010U) != 0 || g_FSK_Buffer[0] != 0xABCD || g_FSK_Buffer[35] != 0xDCBA) {
-        gErrorsDuringAirCopy++;
-        return;
-    }
+	// Doc says bit 4 should be 1 = CRC OK, 0 = CRC FAIL, but original firmware checks for FAIL.
 
-    for (unsigned int i = 0; i < 34; i++) {
-        g_FSK_Buffer[i + 1] ^= Obfuscation[i % 8];
-    }
+	if ((Status & 0x0010U) == 0 && g_FSK_Buffer[0] == 0xABCD && g_FSK_Buffer[35] == 0xDCBA)
+	{
+		uint16_t     CRC;
+		unsigned int i;
 
-    uint16_t CRC = CRC_Calculate(&g_FSK_Buffer[1], 2 + 64);
-    if (g_FSK_Buffer[34] != CRC) {
-        gErrorsDuringAirCopy++;
-        return;
-    }
+		for (i = 0; i < 34; i++)
+			g_FSK_Buffer[i + 1] ^= Obfuscation[i % 8];
 
-    uint16_t Offset = g_FSK_Buffer[1];
+		CRC = CRC_Calculate(&g_FSK_Buffer[1], 2 + 64);
+		if (g_FSK_Buffer[34] == CRC)
+		{
+			const uint16_t *pData;
+			uint16_t        Offset;
 
-    if (Offset >= 0x1E00) {
-        gErrorsDuringAirCopy++;
-        return;
-    }
+			Offset = g_FSK_Buffer[1];
+			if (Offset < 0x1E00)
+			{
+				pData = &g_FSK_Buffer[2];
+				for (i = 0; i < 8; i++)
+				{
+					EEPROM_WriteBuffer(Offset, pData, true);
+					pData  += 4;
+					Offset += 8;
+				}
+				
+				if (Offset == 0x1E00)
+					gAircopyState = AIRCOPY_COMPLETE;
 
-    const uint16_t *pData = &g_FSK_Buffer[2];
-    for (unsigned int i = 0; i < 8; i++) {
-        EEPROM_WriteBuffer(Offset, pData);
-        pData += 4;
-        Offset += 8;
-    }
+				gAirCopyBlockNumber++;
 
-    if (Offset == 0x1E00) {
-        gAircopyState = AIRCOPY_COMPLETE;
-        #ifdef ENABLE_FEAT_F4HWN_SCREENSHOT
-            getScreenShot(false);
-        #endif
-    }
-
-    gAirCopyBlockNumber++;
+				return;
+			}
+		}
+	}
+	gErrorsDuringAirCopy++;
 }
 
 static void AIRCOPY_Key_DIGITS(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
 {
-    if (bKeyHeld || !bKeyPressed) {
-        return;
-    }
+	if (!bKeyHeld && bKeyPressed)
+	{
+		uint32_t      Frequency;
+		unsigned int  i;
 
-    INPUTBOX_Append(Key);
+		INPUTBOX_Append(Key);
+		gRequestDisplayScreen = DISPLAY_AIRCOPY;
+		if (gInputBoxIndex < 6)
+		{
+			#ifdef ENABLE_VOICE
+				gAnotherVoiceID = (VOICE_ID_t)Key;
+			#endif
+			return;
+		}
 
-    gRequestDisplayScreen = DISPLAY_AIRCOPY;
+		gInputBoxIndex = 0;
+		Frequency = StrToUL(INPUTBOX_GetAscii()) * 100;	
 
-    if (gInputBoxIndex < 6) {
-#ifdef ENABLE_VOICE
-        gAnotherVoiceID = (VOICE_ID_t)Key;
-#endif
-        return;
-    }
+		for (i = 0; i < ARRAY_SIZE(frequencyBandTable); i++)
+		{
+			if (Frequency >= frequencyBandTable[i].lower && Frequency < frequencyBandTable[i].upper)
+			{
+				#ifdef ENABLE_VOICE
+					gAnotherVoiceID        = (VOICE_ID_t)Key;
+				#endif
+				gRxVfo->Band               = i;
+				Frequency                  = FREQUENCY_RoundToStep(Frequency, gRxVfo->StepFrequency);
+				gRxVfo->freq_config_RX.Frequency = Frequency;
+				gRxVfo->freq_config_TX.Frequency = Frequency;
+				RADIO_ConfigureSquelchAndOutputPower(gRxVfo);
+				gCurrentVfo                = gRxVfo;
+				RADIO_SetupRegisters(true);
+				BK4819_SetupAircopy();
+				BK4819_ResetFSK();
+				return;
+			}
+		}
 
-    gInputBoxIndex = 0;
-    uint32_t Frequency = StrToUL(INPUTBOX_GetAscii()) * 100;
-
-    for (unsigned int i = 0; i < BAND_N_ELEM; i++) {
-        if (Frequency < frequencyBandTable[i].lower || Frequency >= frequencyBandTable[i].upper) {
-            continue;
-        }
-
-        if (TX_freq_check(Frequency)) {
-            continue;
-        }
-
-#ifdef ENABLE_VOICE
-        gAnotherVoiceID = (VOICE_ID_t)Key;
-#endif
-
-        Frequency = FREQUENCY_RoundToStep(Frequency, gRxVfo->StepFrequency);
-        gRxVfo->Band = i;
-        gRxVfo->freq_config_RX.Frequency = Frequency;
-        gRxVfo->freq_config_TX.Frequency = Frequency;
-        RADIO_ConfigureSquelchAndOutputPower(gRxVfo);
-        gCurrentVfo = gRxVfo;
-        RADIO_SetupRegisters(true);
-        BK4819_SetupAircopy();
-        BK4819_ResetFSK();
-        return;
-    }
-
-    gRequestDisplayScreen = DISPLAY_AIRCOPY;
+		gRequestDisplayScreen = DISPLAY_AIRCOPY;
+	}
 }
 
 static void AIRCOPY_Key_EXIT(bool bKeyPressed, bool bKeyHeld)
 {
-    if (bKeyHeld || !bKeyPressed) {
-        return;
-    }
+	if (!bKeyHeld && bKeyPressed)
+	{
+		if (gInputBoxIndex == 0)
+		{
+			gFSKWriteIndex       = 0;
+			gAirCopyBlockNumber  = 0;
+			gErrorsDuringAirCopy = 0;
+			gInputBoxIndex       = 0;
+			gAirCopyIsSendMode   = 0;
 
-    if (gInputBoxIndex == 0) {
-        gAircopyStep = 1;
-        gFSKWriteIndex = 0;
-        gAirCopyBlockNumber = 0;
-        gInputBoxIndex = 0;
-        gErrorsDuringAirCopy = lErrorsDuringAirCopy = 0;
-        gAirCopyIsSendMode = 0;
+			BK4819_PrepareFSKReceive();
 
-        AIRCOPY_clear();
+			gAircopyState        = AIRCOPY_TRANSFER;
+		}
+		else
+			gInputBox[--gInputBoxIndex] = 10;
 
-        BK4819_PrepareFSKReceive();
-
-        gAircopyState = AIRCOPY_TRANSFER;
-    } else {
-        gInputBox[--gInputBoxIndex] = 10;
-    }
-
-    gRequestDisplayScreen = DISPLAY_AIRCOPY;
+		gRequestDisplayScreen = DISPLAY_AIRCOPY;
+	}
 }
 
 static void AIRCOPY_Key_MENU(bool bKeyPressed, bool bKeyHeld)
 {
-    if (bKeyHeld || !bKeyPressed) {
-        return;
-    }
+	if (!bKeyHeld && bKeyPressed)
+	{
+		gFSKWriteIndex      = 0;
+		gAirCopyBlockNumber = 0;
+		gInputBoxIndex      = 0;
+		gAirCopyIsSendMode  = 1;
+		g_FSK_Buffer[0]     = 0xABCD;
+		g_FSK_Buffer[1]     = 0;
+		g_FSK_Buffer[35]    = 0xDCBA;
 
-    gAircopyStep = 1;
-    gFSKWriteIndex = 0;
-    gAirCopyBlockNumber = 0;
-    gInputBoxIndex = 0;
-    gAirCopyIsSendMode = 1;
-    g_FSK_Buffer[0] = 0xABCD;
-    g_FSK_Buffer[1] = 0;
-    g_FSK_Buffer[35] = 0xDCBA;
+		AIRCOPY_SendMessage();
 
-    AIRCOPY_clear();
+		GUI_DisplayScreen();
 
-    GUI_DisplayScreen();
-
-    gAircopyState = AIRCOPY_TRANSFER;
+		gAircopyState       = AIRCOPY_TRANSFER;
+	}
 }
 
 void AIRCOPY_ProcessKeys(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
 {
-    switch (Key) {
-    case KEY_0:
-    case KEY_1:
-    case KEY_2:
-    case KEY_3:
-    case KEY_4:
-    case KEY_5:
-    case KEY_6:
-    case KEY_7:
-    case KEY_8:
-    case KEY_9:
-        AIRCOPY_Key_DIGITS(Key, bKeyPressed, bKeyHeld);
-        break;
-    case KEY_MENU:
-        AIRCOPY_Key_MENU(bKeyPressed, bKeyHeld);
-        break;
-    case KEY_EXIT:
-        AIRCOPY_Key_EXIT(bKeyPressed, bKeyHeld);
-        break;
-    default:
-        break;
-    }
+	switch (Key)
+	{
+		case KEY_0:
+		case KEY_1:
+		case KEY_2:
+		case KEY_3:
+		case KEY_4:
+		case KEY_5:
+		case KEY_6:
+		case KEY_7:
+		case KEY_8:
+		case KEY_9:
+			AIRCOPY_Key_DIGITS(Key, bKeyPressed, bKeyHeld);
+			break;
+		case KEY_MENU:
+			AIRCOPY_Key_MENU(bKeyPressed, bKeyHeld);
+			break;
+		case KEY_EXIT:
+			AIRCOPY_Key_EXIT(bKeyPressed, bKeyHeld);
+			break;
+		default:
+			break;
+	}
 }
 
 #endif

@@ -3,91 +3,65 @@
 # 0 = disable
 # 1 = enable
 
-# ---- STOCK QUANSHENG FEATURES ----
-ENABLE_FMRADIO                  ?= 0
-ENABLE_UART                     ?= 1
-ENABLE_AIRCOPY                  ?= 0
-ENABLE_NOAA                     ?= 0
-ENABLE_VOICE                    ?= 0
-ENABLE_VOX                      ?= 1
-ENABLE_ALARM                    ?= 0
-ENABLE_TX1750                   ?= 1
-ENABLE_PWRON_PASSWORD           ?= 0
-ENABLE_DTMF_CALLING             ?= 0
-ENABLE_FLASHLIGHT               ?= 1
+# ---- COMPILER/LINKER OPTIONS ----
+ENABLE_CLANG                  := 0
+ENABLE_SWD                    := 0
+ENABLE_OVERLAY                := 0
+ENABLE_LTO                    := 1
+
+# ---- STOCK QUANSHENG FERATURES ----
+ENABLE_UART                   := 1
+ENABLE_AIRCOPY                := 0
+ENABLE_FMRADIO                := 1
+ENABLE_NOAA                   := 0
+ENABLE_VOICE                  := 0
+ENABLE_VOX                    := 1
+ENABLE_ALARM                  := 1
+ENABLE_TX1750                 := 1
+ENABLE_PWRON_PASSWORD         := 1
+ENABLE_DTMF_CALLING           := 0
 
 # ---- CUSTOM MODS ----
-ENABLE_SPECTRUM                 ?= 0
-ENABLE_BIG_FREQ                 ?= 1
-ENABLE_SMALL_BOLD               ?= 1
-ENABLE_CUSTOM_MENU_LAYOUT       ?= 1
-ENABLE_KEEP_MEM_NAME            ?= 1
-ENABLE_WIDE_RX                  ?= 1
-ENABLE_TX_WHEN_AM               ?= 0
-ENABLE_F_CAL_MENU               ?= 0
-ENABLE_CTCSS_TAIL_PHASE_SHIFT   ?= 0
-ENABLE_BOOT_BEEPS               ?= 0
-ENABLE_SHOW_CHARGE_LEVEL        ?= 0
-ENABLE_REVERSE_BAT_SYMBOL       ?= 0
-ENABLE_NO_CODE_SCAN_TIMEOUT     ?= 1
-ENABLE_AM_FIX                   ?= 1
-ENABLE_SQUELCH_MORE_SENSITIVE   ?= 1
-ENABLE_FASTER_CHANNEL_SCAN      ?= 1
-ENABLE_RSSI_BAR                 ?= 1
-ENABLE_AUDIO_BAR                ?= 1
-ENABLE_COPY_CHAN_TO_VFO         ?= 1
-ENABLE_REDUCE_LOW_MID_TX_POWER  ?= 0
-ENABLE_BYP_RAW_DEMODULATORS     ?= 0
-ENABLE_BLMIN_TMP_OFF            ?= 0
-ENABLE_SCAN_RANGES              ?= 1
-
-# ---- CONTRIB MODS ----
-
-# Thank you @markusb
-ENABLE_REGA                     ?= 0
-# Thank you @reppad
-ENABLE_EXTRA_UART_CMD           ?= 0
-
-# ---- F4HWN MODS ----
-
-ENABLE_FEAT_F4HWN               ?= 1
-ENABLE_FEAT_F4HWN_GAME          ?= 0
-ENABLE_FEAT_F4HWN_SCREENSHOT    ?= 0
-ENABLE_FEAT_F4HWN_SPECTRUM      ?= 1
-ENABLE_FEAT_F4HWN_RX_TX_TIMER   ?= 1
-ENABLE_FEAT_F4HWN_CHARGING_C    ?= 0
-ENABLE_FEAT_F4HWN_SLEEP         ?= 1
-ENABLE_FEAT_F4HWN_RESUME_STATE  ?= 1
-ENABLE_FEAT_F4HWN_NARROWER      ?= 1
-ENABLE_FEAT_F4HWN_INV           ?= 1
-ENABLE_FEAT_F4HWN_CTR           ?= 1
-ENABLE_FEAT_F4HWN_RESCUE_OPS    ?= 0
-ENABLE_FEAT_F4HWN_VOL           ?= 0
-ENABLE_FEAT_F4HWN_RESET_CHANNEL ?= 0
-ENABLE_FEAT_F4HWN_PMR           ?= 0
-ENABLE_FEAT_F4HWN_GMRS_FRS_MURS	?= 0
-ENABLE_FEAT_F4HWN_CA            ?= 1
-ENABLE_FEAT_F4HWN_DEBUG         ?= 0
-
-# ---- DEBUGGING ----
-ENABLE_AM_FIX_SHOW_DATA         ?= 0
-ENABLE_AGC_SHOW_DATA            ?= 0
-ENABLE_UART_RW_BK_REGS          ?= 0
-
-# ---- COMPILER/LINKER OPTIONS ----
-ENABLE_CLANG                    ?= 0
-ENABLE_SWD                      ?= 0
-ENABLE_OVERLAY                  ?= 0
-ENABLE_LTO                      ?= 1
-ENABLE_EXPERIMENTAL_CLFAGS      ?= 1
+ENABLE_BIG_FREQ                         := 1
+ENABLE_SMALL_BOLD                       := 1
+ENABLE_KEEP_MEM_NAME                    := 1
+ENABLE_WIDE_RX                          := 1
+ENABLE_TX_WHEN_AM                       := 0
+ENABLE_F_CAL_MENU                       := 0
+ENABLE_SHOW_CHARGE_LEVEL                := 0
+ENABLE_REVERSE_BAT_SYMBOL               := 0
+ENABLE_NO_CODE_SCAN_TIMEOUT             := 1
+ENABLE_SQUELCH_MORE_SENSITIVE           := 0
+ENABLE_FASTER_CHANNEL_SCAN              := 1
+ENABLE_RSSI_BAR                         := 1
+ENABLE_AUDIO_BAR                        := 1
+ENABLE_COPY_CHAN_TO_VFO                 := 1
+ENABLE_SPECTRUM                         := 1
+ENABLE_REDUCE_LOW_POWER                 := 1
+ENABLE_BYP_RAW_DEMODULATORS             := 0
+ENABLE_BLMIN_TMP_OFF                    := 0
+ENABLE_SCAN_RANGES                      := 1
+ENABLE_SPECTRUM_COPY_VFO                := 1
+ENABLE_SPECTRUM_SHOW_CHANNEL_NAME       := 1
+ENABLE_SPECTRUM_CHANNEL_SCAN            := 1
+ENABLE_MESSENGER                        := 1
+ENABLE_MESSENGER_DELIVERY_NOTIFICATION  := 1
+ENABLE_MESSENGER_FSK_MUTE               := 1
+ENABLE_MESSENGER_NOTIFICATION           := 1
+ENABLE_MESSENGER_UART                   := 0
+ENABLE_ENCRYPTION                       := 1
 
 #############################################################
 
-ifeq ($(ENABLE_FEAT_F4HWN),1)
-	TARGET = f4hwn
-else
-	TARGET = firmware
+# The compact menu, settings table and drivers (IU2VTM) don't include these
+# features any more: better a clear message than an obscure compiler error.
+NOT_SUPPORTED := $(strip $(foreach f,OVERLAY AIRCOPY NOAA VOICE \
+	DTMF_CALLING F_CAL_MENU BLMIN_TMP_OFF BYP_RAW_DEMODULATORS MESSENGER_UART,$(if $(filter 1,$(ENABLE_$(f))),ENABLE_$(f))))
+ifneq (,$(NOT_SUPPORTED))
+$(error $(NOT_SUPPORTED): not available in this version of the firmware)
 endif
+
+TARGET = firmware
 
 ifeq ($(ENABLE_CLANG),1)
 	# GCC's linker, ld, doesn't understand LLVM's generated bytecode
@@ -110,13 +84,11 @@ OBJS += init.o
 ifeq ($(ENABLE_OVERLAY),1)
 	OBJS += sram-overlay.o
 endif
-OBJS += external/printf/printf.o
+OBJS += helper/fmt.o
+OBJS += driver/rt.o
 
 # Drivers
 OBJS += driver/adc.o
-ifeq ($(ENABLE_UART),1)
-	OBJS += driver/aes.o
-endif
 OBJS += driver/backlight.o
 ifeq ($(ENABLE_FMRADIO),1)
 	OBJS += driver/bk1080.o
@@ -149,12 +121,6 @@ OBJS += app/app.o
 OBJS += app/chFrScanner.o
 OBJS += app/common.o
 OBJS += app/dtmf.o
-ifeq ($(ENABLE_REGA),1)
-	OBJS += app/rega.o
-endif
-ifeq ($(ENABLE_FLASHLIGHT),1)
-	OBJS += app/flashlight.o
-endif
 ifeq ($(ENABLE_FMRADIO),1)
 	OBJS += app/fm.o
 endif
@@ -164,18 +130,9 @@ OBJS += app/menu.o
 ifeq ($(ENABLE_SPECTRUM), 1)
 OBJS += app/spectrum.o
 endif
-ifeq ($(ENABLE_FEAT_F4HWN_SCREENSHOT), 1)
-OBJS += screenshot.o
-endif
-ifeq ($(ENABLE_FEAT_F4HWN_GAME), 1)
-OBJS += app/breakout.o
-endif
 OBJS += app/scanner.o
 ifeq ($(ENABLE_UART),1)
 	OBJS += app/uart.o
-endif
-ifeq ($(ENABLE_AM_FIX), 1)
-	OBJS += am_fix.o
 endif
 OBJS += audio.o
 OBJS += bitmaps.o
@@ -210,31 +167,46 @@ OBJS += ui/ui.o
 OBJS += ui/welcome.o
 OBJS += version.o
 OBJS += main.o
+ifeq ($(ENABLE_MESSENGER),1)
+	OBJS += app/messenger.o
+	OBJS += ui/messenger.o
+endif
+ifeq ($(ENABLE_ENCRYPTION),1)
+	OBJS += helper/crypto.o
+endif
 
-ifeq ($(OS), Windows_NT) # windows
-    TOP := $(dir $(realpath $(lastword $(MAKEFILE_LIST))))
-    RM = del /Q
-    FixPath = $(subst /,\,$1)
-    WHERE = where
-    NULL_OUTPUT = nul
+ifeq ($(OS), Windows_NT)
+	TOP := $(dir $(realpath $(lastword $(MAKEFILE_LIST))))
+else
+	TOP := $(shell pwd)
+endif
+
+ifdef OS # windows
+   RM = del /Q
+   FixPath = $(subst /,\,$1)
+   WHERE = where
+   NULL_OUTPUT = nul
 else # unix
-    TOP := $(shell pwd)
-    RM = rm -f
-    FixPath = $1
-    WHERE = which
-    NULL_OUTPUT = /dev/null
+   ifeq ($(shell uname), Linux)
+      RM = rm -f
+      FixPath = $1
+	  WHERE = which
+	  NULL_OUTPUT = /dev/null
+   endif
 endif
 
 AS = arm-none-eabi-gcc
+
+CC =
 LD = arm-none-eabi-gcc
 
 ifeq ($(ENABLE_CLANG),0)
-	CC = arm-none-eabi-gcc
+	CC += arm-none-eabi-gcc
 # Use GCC's linker to avoid undefined symbol errors
 #	LD += arm-none-eabi-gcc
 else
 #	May need to adjust this to match your system
-	CC = clang --sysroot=/usr/arm-none-eabi --target=arm-none-eabi
+	CC += clang --sysroot=/usr/arm-none-eabi --target=arm-none-eabi
 #	Bloats binaries to 512MB
 #	LD = ld.lld
 endif
@@ -242,36 +214,17 @@ endif
 OBJCOPY = arm-none-eabi-objcopy
 SIZE = arm-none-eabi-size
 
-ifeq ($(ENABLE_FEAT_F4HWN),1)
-	AUTHOR_STRING_1 ?= EGZUMER
-	VERSION_STRING_1 ?= v0.22
-
-	AUTHOR_STRING_2 ?= F4HWN
-	VERSION_STRING_2 ?= v4.3
-
-	EDITION_STRING ?= Custom
-
-	AUTHOR_STRING ?= $(AUTHOR_STRING_1)+$(AUTHOR_STRING_2)
-	VERSION_STRING ?= $(VERSION_STRING_2)
-
-	SQL_TONE ?= 550 # For SA818, use 600 and python3 sa818.py --port /dev/ttyS2 radio --frequency 434.975 --ctcss 71.9 --tail Open
-else
-	AUTHOR_STRING ?= EGZUMER
-	# the user might not have/want git installed
-	# can set own version string here (max 7 chars)
-	ifneq (, $(shell $(WHERE) git))
-		VERSION_STRING ?= $(shell git describe --tags --exact-match 2>$(NULL_OUTPUT))
-		ifeq (, $(VERSION_STRING))
-            VERSION_STRING := $(shell git rev-parse --short HEAD)
-		endif
-	endif
-	# If there is still no VERSION_STRING we need to make one.
-	# It is needed for the firmware packing script
+AUTHOR_STRING := NUNU
+# the user might not have/want git installed
+# can set own version string here (max 7 chars)
+ifneq (, $(shell $(WHERE) git))
+	VERSION_STRING := $(shell git describe --tags --exact-match 2>$(NULL_OUTPUT))
 	ifeq (, $(VERSION_STRING))
-		VERSION_STRING := NOGIT
+    	VERSION_STRING := $(shell git rev-parse --short HEAD)
 	endif
-	#VERSION_STRING := 230930b
 endif
+#VERSION_STRING := 230930b
+
 
 ASFLAGS = -c -mcpu=cortex-m0
 ifeq ($(ENABLE_OVERLAY),1)
@@ -280,23 +233,20 @@ endif
 
 CFLAGS =
 ifeq ($(ENABLE_CLANG),0)
-	CFLAGS += -Oz -Wall -Werror -mcpu=cortex-m0 -fshort-enums -fno-delete-null-pointer-checks -std=c2x -MMD
-	#CFLAGS += -Os -Wall -Werror -mcpu=cortex-m0 -fno-builtin -fshort-enums -fno-delete-null-pointer-checks -std=c2x -MMD
+	# Highest optimization settings (possible breaking changes):
+	CFLAGS += -Oz -Wall -Werror -mcpu=cortex-m0 -fno-delete-null-pointer-checks -std=c11 -MMD
+	# Standard settings:
 	#CFLAGS += -Os -Wall -Werror -mcpu=cortex-m0 -fno-builtin -fshort-enums -fno-delete-null-pointer-checks -std=c11 -MMD
 	#CFLAGS += -Os -Wall -Werror -mcpu=cortex-m0 -fno-builtin -fshort-enums -fno-delete-null-pointer-checks -std=c99 -MMD
 	#CFLAGS += -Os -Wall -Werror -mcpu=cortex-m0 -fno-builtin -fshort-enums -fno-delete-null-pointer-checks -std=gnu99 -MMD
 	#CFLAGS += -Os -Wall -Werror -mcpu=cortex-m0 -fno-builtin -fshort-enums -fno-delete-null-pointer-checks -std=gnu11 -MMD
 else
 	# Oz needed to make it fit on flash
-	CFLAGS += -Oz -Wall -Werror -mcpu=cortex-m0 -fno-builtin -fshort-enums -fno-delete-null-pointer-checks -std=c2x -MMD
-endif
-
-ifeq ($(ENABLE_EXPERIMENTAL_CLFAGS),1)
-	CFLAGS += -funroll-loops -ffat-lto-objects
+	CFLAGS += -Oz -Wall -Werror -mcpu=cortex-m0 -fno-builtin -fshort-enums -fno-delete-null-pointer-checks -std=c11 -MMD
 endif
 
 ifeq ($(ENABLE_LTO),1)
-	CFLAGS += -flto=auto
+	CFLAGS += -flto=2
 else
 	# We get most of the space savings if LTO creates problems
 	CFLAGS += -ffunction-sections -fdata-sections
@@ -304,6 +254,11 @@ endif
 
 # May cause unhelpful build failures
 #CFLAGS += -Wpadded
+
+# These two passes make the Cortex-M0 code about 600 bytes bigger
+ifeq ($(ENABLE_CLANG),0)
+	CFLAGS += -fno-tree-dominator-opts -fno-move-loop-invariants
+endif
 
 # catch any and all warnings
 CFLAGS += -Wextra
@@ -366,12 +321,6 @@ endif
 ifeq ($(ENABLE_F_CAL_MENU),1)
 	CFLAGS  += -DENABLE_F_CAL_MENU
 endif
-ifeq ($(ENABLE_CTCSS_TAIL_PHASE_SHIFT),1)
-	CFLAGS  += -DENABLE_CTCSS_TAIL_PHASE_SHIFT
-endif
-ifeq ($(ENABLE_BOOT_BEEPS),1)
-	CFLAGS  += -DENABLE_BOOT_BEEPS
-endif
 ifeq ($(ENABLE_SHOW_CHARGE_LEVEL),1)
 	CFLAGS  += -DENABLE_SHOW_CHARGE_LEVEL
 endif
@@ -379,13 +328,7 @@ ifeq ($(ENABLE_REVERSE_BAT_SYMBOL),1)
 	CFLAGS  += -DENABLE_REVERSE_BAT_SYMBOL
 endif
 ifeq ($(ENABLE_NO_CODE_SCAN_TIMEOUT),1)
-	CFLAGS  += -DENABLE_NO_CODE_SCAN_TIMEOUT
-endif
-ifeq ($(ENABLE_AM_FIX),1)
-	CFLAGS  += -DENABLE_AM_FIX
-endif
-ifeq ($(ENABLE_AM_FIX_SHOW_DATA),1)
-	CFLAGS  += -DENABLE_AM_FIX_SHOW_DATA
+	CFLAGS  += -DENABLE_CODE_SCAN_TIMEOUT
 endif
 ifeq ($(ENABLE_SQUELCH_MORE_SENSITIVE),1)
 	CFLAGS  += -DENABLE_SQUELCH_MORE_SENSITIVE
@@ -411,8 +354,8 @@ endif
 ifeq ($(ENABLE_BAND_SCOPE),1)
 	CFLAGS += -DENABLE_BAND_SCOPE
 endif
-ifeq ($(ENABLE_REDUCE_LOW_MID_TX_POWER),1)
-	CFLAGS  += -DENABLE_REDUCE_LOW_MID_TX_POWER
+ifeq ($(ENABLE_REDUCE_LOW_POWER),1)
+	CFLAGS  += -DENABLE_REDUCE_LOW_POWER
 endif
 ifeq ($(ENABLE_BYP_RAW_DEMODULATORS),1)
 	CFLAGS  += -DENABLE_BYP_RAW_DEMODULATORS
@@ -423,94 +366,52 @@ endif
 ifeq ($(ENABLE_SCAN_RANGES),1)
 	CFLAGS  += -DENABLE_SCAN_RANGES
 endif
+ifeq ($(ENABLE_SPECTRUM_COPY_VFO),1)
+	CFLAGS  += -DENABLE_SPECTRUM_COPY_VFO
+endif
+ifeq ($(ENABLE_SPECTRUM_SHOW_CHANNEL_NAME),1)
+	CFLAGS  += -DENABLE_SPECTRUM_SHOW_CHANNEL_NAME
+endif
 ifeq ($(ENABLE_DTMF_CALLING),1)
 	CFLAGS  += -DENABLE_DTMF_CALLING
 endif
-ifeq ($(ENABLE_REGA),1)
-	CFLAGS  += -DENABLE_REGA
+ifeq ($(ENABLE_SPECTRUM_CHANNEL_SCAN),1)
+	CFLAGS  += -DENABLE_SPECTRUM_CHANNEL_SCAN
 endif
-ifeq ($(ENABLE_AGC_SHOW_DATA),1)
-	CFLAGS  += -DENABLE_AGC_SHOW_DATA
+ifeq ($(ENABLE_MESSENGER),1)
+	CFLAGS  += -DENABLE_MESSENGER
 endif
-ifeq ($(ENABLE_FLASHLIGHT),1)
-	CFLAGS  += -DENABLE_FLASHLIGHT
+ifeq ($(ENABLE_MESSENGER_DELIVERY_NOTIFICATION),1)
+	CFLAGS  += -DENABLE_MESSENGER_DELIVERY_NOTIFICATION
 endif
-ifeq ($(ENABLE_UART_RW_BK_REGS),1)
-	CFLAGS  += -DENABLE_UART_RW_BK_REGS
+ifeq ($(ENABLE_MESSENGER_FSK_MUTE),1)
+	CFLAGS  += -DENABLE_MESSENGER_FSK_MUTE
 endif
-ifeq ($(ENABLE_CUSTOM_MENU_LAYOUT),1)
-	CFLAGS  += -DENABLE_CUSTOM_MENU_LAYOUT
+ifeq ($(ENABLE_MESSENGER_NOTIFICATION),1)
+	CFLAGS  += -DENABLE_MESSENGER_NOTIFICATION
 endif
-ifeq ($(ENABLE_FEAT_F4HWN),1)
-	CFLAGS  += -DENABLE_FEAT_F4HWN
-	CFLAGS  += -DALERT_TOT=10
-	CFLAGS  += -DSQL_TONE=$(SQL_TONE)
-	CFLAGS  += -DAUTHOR_STRING_1=\"$(AUTHOR_STRING_1)\" -DVERSION_STRING_1=\"$(VERSION_STRING_1)\"
-	CFLAGS  += -DAUTHOR_STRING_2=\"$(AUTHOR_STRING_2)\" -DVERSION_STRING_2=\"$(VERSION_STRING_2)\"
-	CFLAGS  += -DEDITION_STRING=\"$(EDITION_STRING)\"
-else
-	CFLAGS  += -DSQL_TONE=550
+ifeq ($(ENABLE_MESSENGER_UART),1)
+	CFLAGS  += -DENABLE_MESSENGER_UART
 endif
-ifeq ($(ENABLE_FEAT_F4HWN_GAME),1)
-	CFLAGS  += -DENABLE_FEAT_F4HWN_GAME
-endif
-ifeq ($(ENABLE_FEAT_F4HWN_SCREENSHOT),1)
-	CFLAGS  += -DENABLE_FEAT_F4HWN_SCREENSHOT
-endif
-ifeq ($(ENABLE_FEAT_F4HWN_SPECTRUM),1)
-	CFLAGS  += -DENABLE_FEAT_F4HWN_SPECTRUM
-endif
-ifeq ($(ENABLE_FEAT_F4HWN_RX_TX_TIMER),1)
-	CFLAGS  += -DENABLE_FEAT_F4HWN_RX_TX_TIMER
-endif
-ifeq ($(ENABLE_FEAT_F4HWN_CHARGING_C),1)
-	CFLAGS  += -DENABLE_FEAT_F4HWN_CHARGING_C
-endif
-ifeq ($(ENABLE_FEAT_F4HWN_SLEEP),1)
-	CFLAGS  += -DENABLE_FEAT_F4HWN_SLEEP
-endif
-ifeq ($(ENABLE_FEAT_F4HWN_RESUME_STATE),1)
-	CFLAGS  += -DENABLE_FEAT_F4HWN_RESUME_STATE
-endif
-ifeq ($(ENABLE_FEAT_F4HWN_NARROWER),1)
-	CFLAGS  += -DENABLE_FEAT_F4HWN_NARROWER
-endif
-ifeq ($(ENABLE_FEAT_F4HWN_INV),1)
-	CFLAGS  += -DENABLE_FEAT_F4HWN_INV
-endif
-ifeq ($(ENABLE_FEAT_F4HWN_CTR),1)
-	CFLAGS  += -DENABLE_FEAT_F4HWN_CTR
-endif
-ifneq ($(filter $(ENABLE_FEAT_F4HWN_RESCUE_OPS),1 2),)
-	CFLAGS  += -DENABLE_FEAT_F4HWN_RESCUE_OPS=$(ENABLE_FEAT_F4HWN_RESCUE_OPS)
-endif
-ifeq ($(ENABLE_FEAT_F4HWN_VOL),1)
-	CFLAGS  += -DENABLE_FEAT_F4HWN_VOL
-endif
-ifeq ($(ENABLE_FEAT_F4HWN_RESET_CHANNEL),1)
-	CFLAGS  += -DENABLE_FEAT_F4HWN_RESET_CHANNEL
-endif
-ifeq ($(ENABLE_FEAT_F4HWN_PMR),1)
-	CFLAGS  += -DENABLE_FEAT_F4HWN_PMR
-endif
-ifeq ($(ENABLE_FEAT_F4HWN_GMRS_FRS_MURS),1)
-	CFLAGS  += -DENABLE_FEAT_F4HWN_GMRS_FRS_MURS
-endif
-ifeq ($(ENABLE_FEAT_F4HWN_CA),1)
-	CFLAGS  += -DENABLE_FEAT_F4HWN_CA
-endif
-ifeq ($(ENABLE_FEAT_F4HWN_DEBUG),1)
-	CFLAGS  += -DENABLE_FEAT_F4HWN_DEBUG
-endif
-ifeq ($(ENABLE_EXTRA_UART_CMD),1)
-	CFLAGS  += -DENABLE_EXTRA_UART_CMD
+ifeq ($(ENABLE_ENCRYPTION),1)
+	CFLAGS  += -DENABLE_ENCRYPTION
 endif
 
 LDFLAGS =
-LDFLAGS += -z noexecstack -mcpu=cortex-m0 -nostartfiles -Wl,-T,firmware.ld -Wl,--gc-sections
+ifeq ($(ENABLE_CLANG),0)
+	LDFLAGS += -mcpu=cortex-m0 -nostartfiles -Wl,-T,firmware.ld
+else
+#	Fix warning about implied executable stack
+	LDFLAGS += -z noexecstack -mcpu=cortex-m0 -nostartfiles -Wl,-T,firmware.ld, -V
+endif
 
 # Use newlib-nano instead of newlib
 LDFLAGS += --specs=nano.specs
+
+ifeq ($(ENABLE_LTO),0)
+	# Throw away unneeded func/data sections like LTO does
+	LDFLAGS += -Wl,--gc-sections
+endif
 
 ifeq ($(DEBUG),1)
 	ASFLAGS += -g
@@ -552,11 +453,7 @@ else ifneq (,$(HAS_CRCMOD))
 	$(info !!!!!!!! run: pip install crcmod)
 	$(info )
 else
-ifeq ($(ENABLE_FEAT_F4HWN),1)
-	-$(MY_PYTHON) fw-pack.py $<.bin $(AUTHOR_STRING_2) $(VERSION_STRING_2) $<.packed.bin
-else
 	-$(MY_PYTHON) fw-pack.py $<.bin $(AUTHOR_STRING) $(VERSION_STRING) $<.packed.bin
-endif
 endif
 
 	$(SIZE) $<
@@ -565,6 +462,12 @@ debug:
 	/opt/openocd/bin/openocd -c "bindto 0.0.0.0" -f interface/jlink.cfg -f dp32g030.cfg
 
 flash:
+	k5prog -F -YYY -b compiled-firmware/firmware.bin
+
+docker:
+	./compile-with-docker.sh
+
+flash-openocd:
 	/opt/openocd/bin/openocd -c "bindto 0.0.0.0" -f interface/jlink.cfg -f dp32g030.cfg -c "write_image firmware.bin 0; shutdown;"
 
 version.o: .FORCE
@@ -587,5 +490,5 @@ bsp/dp32g030/%.h: hardware/dp32g030/%.def
 clean:
 	$(RM) $(call FixPath, $(TARGET).bin $(TARGET).packed.bin $(TARGET) $(OBJS) $(DEPS))
 
-doxygen:
-	doxygen
+run:
+	make docker && make flash

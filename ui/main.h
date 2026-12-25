@@ -1,5 +1,8 @@
-/* Copyright 2023 Dual Tachyon
+/* Original work Copyright 2023 Dual Tachyon
  * https://github.com/DualTachyon
+ *
+ * Modified work Copyright 2024 kamilsss655
+ * https://github.com/kamilsss655
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,34 +19,22 @@
 
 #ifndef UI_MAIN_H
 #define UI_MAIN_H
+#include "globals.h"
 
 enum center_line_t {
-    CENTER_LINE_NONE = 0,
-    CENTER_LINE_IN_USE,
-    CENTER_LINE_AUDIO_BAR,
-    CENTER_LINE_RSSI,
-    CENTER_LINE_AM_FIX_DATA,
-    CENTER_LINE_DTMF_DEC,
-    CENTER_LINE_CHARGE_DATA
+	CENTER_LINE_NONE = 0,
+	CENTER_LINE_IN_USE,
+	CENTER_LINE_AUDIO_BAR,
+	CENTER_LINE_RSSI,
+	CENTER_LINE_DTMF_DEC,
+	CENTER_LINE_CHARGE_DATA
 };
-
-enum Vfo_txtr_mode{
-    VFO_MODE_NONE = 0,
-    VFO_MODE_TX = 1,
-    VFO_MODE_RX = 2,
-};
-
 typedef enum center_line_t center_line_t;
 
-extern center_line_t center_line;
-extern const int8_t dBmCorrTable[7];
 
 void UI_DisplayAudioBar(void);
-void UI_MAIN_TimeSlice500ms(void);
+void UI_UpdateRSSI(const int16_t rssi, const int vfo);
 void UI_DisplayMain(void);
 
-#ifdef ENABLE_AGC_SHOW_DATA
-void UI_MAIN_PrintAGC(bool force);
 #endif
 
-#endif

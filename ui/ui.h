@@ -1,5 +1,8 @@
-/* Copyright 2023 Dual Tachyon
+/* Original work Copyright 2023 Dual Tachyon
  * https://github.com/DualTachyon
+ *
+ * Modified work Copyright 2024 kamilsss655
+ * https://github.com/kamilsss655
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,41 +20,30 @@
 #ifndef GUI_H
 #define GUI_H
 
+#include "globals.h"
 #include <stdbool.h>
 #include <stdint.h>
 
 enum GUI_DisplayType_t
 {
-    DISPLAY_MAIN = 0,
-    DISPLAY_MENU,
-    DISPLAY_SCANNER,
-
-#ifdef ENABLE_FMRADIO
-    DISPLAY_FM,
-#endif
-
-#ifdef ENABLE_AIRCOPY
-    DISPLAY_AIRCOPY,
-#endif
-
-#ifdef ENABLE_REGA
-    DISPLAY_REGA,
-#endif
-
-    DISPLAY_N_ELEM,
-    DISPLAY_INVALID = 0xFFu
+	DISPLAY_MAIN = 0,
+	DISPLAY_FM,
+	DISPLAY_MENU,
+	DISPLAY_SCANNER,
+	DISPLAY_AIRCOPY,
+	#ifdef ENABLE_MESSENGER
+		DISPLAY_MSG,
+	#endif
+	DISPLAY_INVALID = 0xFFu
 };
 
 typedef enum GUI_DisplayType_t GUI_DisplayType_t;
 
-extern GUI_DisplayType_t gScreenToDisplay;
-extern GUI_DisplayType_t gRequestDisplayScreen;
 
-extern uint8_t           gAskForConfirmation;
-extern bool              gAskToSave;
 extern bool              gAskToDelete;
 
 void GUI_DisplayScreen(void);
 void GUI_SelectNextDisplay(GUI_DisplayType_t Display);
 
 #endif
+

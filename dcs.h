@@ -1,5 +1,8 @@
-/* Copyright 2023 Dual Tachyon
+/* Original work Copyright 2023 Dual Tachyon
  * https://github.com/DualTachyon
+ *
+ * Modified work Copyright 2024 kamilsss655
+ * https://github.com/kamilsss655
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,20 +24,20 @@
 
 enum DCS_CodeType_t
 {
-    CODE_TYPE_OFF = 0,
-    CODE_TYPE_CONTINUOUS_TONE,
-    CODE_TYPE_DIGITAL,
-    CODE_TYPE_REVERSE_DIGITAL
+	CODE_TYPE_OFF = 0,
+	CODE_TYPE_CONTINUOUS_TONE,
+	CODE_TYPE_DIGITAL,
+	CODE_TYPE_REVERSE_DIGITAL
 };
 
 typedef enum DCS_CodeType_t DCS_CodeType_t;
 
 enum {
-    CDCSS_POSITIVE_CODE = 1U,
-    CDCSS_NEGATIVE_CODE = 2U,
+	CDCSS_POSITIVE_CODE = 1U,
+	CDCSS_NEGATIVE_CODE = 2U,
 };
 
-extern const uint16_t CTCSS_Options[50];
+extern const uint16_t CTCSS_Options[55];
 extern const uint16_t DCS_Options[104];
 
 uint32_t DCS_GetGolayCodeWord(DCS_CodeType_t CodeType, uint8_t Option);

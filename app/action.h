@@ -1,5 +1,8 @@
-/* Copyright 2023 Dual Tachyon
+/* Original work Copyright 2023 Dual Tachyon
  * https://github.com/DualTachyon
+ *
+ * Modified work Copyright 2024 kamilsss655
+ * https://github.com/kamilsss655
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,39 +21,30 @@
 #define APP_ACTION_H
 
 #include "driver/keyboard.h"
+#include "driver/bk4819.h"
 
+//static void ACTION_FlashLight(void)
 void ACTION_Power(void);
 void ACTION_Monitor(void);
 void ACTION_Scan(bool bRestart);
+void ACTION_RunSpectrum(void);
 #ifdef ENABLE_VOX
-    void ACTION_Vox(void);
+	void ACTION_Vox(void);
 #endif
-
+#ifdef ENABLE_ALARM
+	//static void ACTION_AlarmOr1750(bool b1750)
+#endif
 #ifdef ENABLE_FMRADIO
-    void ACTION_FM(void);
+	void ACTION_FM(void);
 #endif
 void ACTION_SwitchDemodul(void);
 
 #ifdef ENABLE_BLMIN_TMP_OFF
-    void ACTION_BlminTmpOff(void);
-#endif
-
-#ifdef ENABLE_FEAT_F4HWN
-    void ACTION_RxMode(void);
-    void ACTION_MainOnly(void);
-    void ACTION_Ptt(void);
-    void ACTION_Wn(void);
-    void ACTION_BackLightOnDemand(void);
-    void ACTION_BackLight(void);
-    #if !defined(ENABLE_SPECTRUM) || !defined(ENABLE_FMRADIO)
-    void ACTION_Mute(void);
-    #endif
-    #ifdef ENABLE_FEAT_F4HWN_RESCUE_OPS
-        void ACTION_Power_High(void);
-        void ACTION_Remove_Offset(void);
-    #endif
+void ACTION_BlminTmpOff(void);
 #endif
 
 void ACTION_Handle(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld);
 
 #endif
+
+BK4819_FilterBandwidth_t ACTION_NextBandwidth(BK4819_FilterBandwidth_t currentBandwidth, const bool dynamic);

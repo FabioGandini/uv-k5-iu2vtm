@@ -1,5 +1,8 @@
-/* Copyright 2023 Dual Tachyon
+/* Original work Copyright 2023 Dual Tachyon
  * https://github.com/DualTachyon
+ *
+ * Modified work Copyright 2024 kamilsss655
+ * https://github.com/kamilsss655
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,18 +24,18 @@
 #include <stdint.h>
 
 typedef struct {
-    uint8_t MSTR;
-    uint8_t SPR;
-    uint8_t CPHA;
-    uint8_t CPOL;
-    uint8_t LSB;
-    uint8_t TF_CLR;
-    uint8_t RF_CLR;
-    uint8_t TXFIFO_HFULL;
-    uint8_t TXFIFO_EMPTY;
-    uint8_t RXFIFO_HFULL;
-    uint8_t RXFIFO_FULL;
-    uint8_t RXFIFO_OVF;
+	uint8_t MSTR;
+	uint8_t SPR;
+	uint8_t CPHA;
+	uint8_t CPOL;
+	uint8_t LSB;
+	uint8_t TF_CLR;
+	uint8_t RF_CLR;
+	uint8_t TXFIFO_HFULL;
+	uint8_t TXFIFO_EMPTY;
+	uint8_t RXFIFO_HFULL;
+	uint8_t RXFIFO_FULL;
+	uint8_t RXFIFO_OVF;
 } SPI_Config_t;
 
 void SPI0_Init(void);

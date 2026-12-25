@@ -1,5 +1,8 @@
-/* Copyright 2023 Dual Tachyon
+/* Original work Copyright 2023 Dual Tachyon
  * https://github.com/DualTachyon
+ *
+ * Modified work Copyright 2024 kamilsss655
+ * https://github.com/kamilsss655
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,329 +27,284 @@
 #include "misc.h"
 
 #ifndef ARRAY_SIZE
-    #define ARRAY_SIZE(arr) (sizeof(arr)/sizeof((arr)[0]))
+	#define ARRAY_SIZE(arr) (sizeof(arr)/sizeof((arr)[0]))
 #endif
+
+// entry number 'n' of a list of strings separated by \0
+const char *STR_Pick(const char *list, unsigned int n)
+{
+	while (n--)
+		while (*list++) {}
+	return list;
+}
 
 void UI_GenerateChannelString(char *pString, const uint8_t Channel)
 {
-    unsigned int i;
+	unsigned int i;
 
-    if (gInputBoxIndex == 0)
-    {
-        sprintf(pString, "CH-%02u", Channel + 1);
-        return;
-    }
+	if (gInputBoxIndex == 0)
+	{
+		sprintf(pString, "CH-%02u", Channel + 1);
+		return;
+	}
 
-    pString[0] = 'C';
-    pString[1] = 'H';
-    pString[2] = '-';
-    for (i = 0; i < 2; i++)
-        pString[i + 3] = (gInputBox[i] == 10) ? '-' : gInputBox[i] + '0';
+	pString[0] = 'C';
+	pString[1] = 'H';
+	pString[2] = '-';
+	for (i = 0; i < 2; i++)
+		pString[i + 3] = (gInputBox[i] == 10) ? '-' : gInputBox[i] + '0';
 }
 
 void UI_GenerateChannelStringEx(char *pString, const bool bShowPrefix, const uint8_t ChannelNumber)
 {
-    if (gInputBoxIndex > 0) {
-        for (unsigned int i = 0; i < 3; i++) {
-            pString[i] = (gInputBox[i] == 10) ? '-' : gInputBox[i] + '0';
-        }
+	if (gInputBoxIndex > 0)
+	{
+		unsigned int i;
+		for (i = 0; i < 3; i++)
+			pString[i] = (gInputBox[i] == 10) ? '-' : gInputBox[i] + '0';
+		pString[3] = 0;
+		return;
+	}
 
-        pString[3] = 0;
-        return;
-    }
-
-    if (bShowPrefix) {
-        // BUG here? Prefixed NULLs are allowed
-        sprintf(pString, "CH-%03u", ChannelNumber + 1);
-    } else if (ChannelNumber == 0xFF) {
-        strcpy(pString, "NULL");
-    } else {
-        sprintf(pString, "%03u", ChannelNumber + 1);
-    }
-}
-
-void UI_PrintStringBuffer(const char *pString, uint8_t * buffer, uint32_t char_width, const uint8_t *font)
-{
-    const size_t Length = strlen(pString);
-    const unsigned int char_spacing = char_width + 1;
-    for (size_t i = 0; i < Length; i++) {
-        const unsigned int index = pString[i] - ' ' - 1;
-        if (pString[i] > ' ' && pString[i] < 127) {
-            const uint32_t offset = i * char_spacing + 1;
-            memcpy(buffer + offset, font + index * char_width, char_width);
-        }
-    }
+	if (bShowPrefix)
+		sprintf(pString, "CH-%03u", ChannelNumber + 1);
+	else
+	if (ChannelNumber == 0xFF)
+		strcpy(pString, "NULL");
+	else
+		sprintf(pString, "%03u", ChannelNumber + 1);
 }
 
 void UI_PrintString(const char *pString, uint8_t Start, uint8_t End, uint8_t Line, uint8_t Width)
 {
-    size_t i;
-    size_t Length = strlen(pString);
+	size_t i;
+	size_t Length = strlen(pString);
 
-    if (End > Start)
-        Start += (((End - Start) - (Length * Width)) + 1) / 2;
+	if (End > Start)
+		Start += (((End - Start) - (Length * Width)) + 1) / 2;
 
-    for (i = 0; i < Length; i++)
-    {
-        const unsigned int ofs   = (unsigned int)Start + (i * Width);
-        if (pString[i] > ' ' && pString[i] < 127)
-        {
-            const unsigned int index = pString[i] - ' ' - 1;
-            memcpy(gFrameBuffer[Line + 0] + ofs, &gFontBig[index][0], 7);
-            memcpy(gFrameBuffer[Line + 1] + ofs, &gFontBig[index][7], 7);
-        }
-    }
+	for (i = 0; i < Length; i++)
+	{
+		const unsigned int ofs   = (unsigned int)Start + (i * Width);
+		if (pString[i] > ' ' && pString[i] < 127)
+		{
+			const unsigned int index = pString[i] - ' ' - 1;
+			memmove(gFrameBuffer[Line + 0] + ofs, &gFontBig[index][0], 7);
+			memmove(gFrameBuffer[Line + 1] + ofs, &gFontBig[index][7], 7);
+		}
+	}
 }
 
-void UI_PrintStringSmall(const char *pString, uint8_t Start, uint8_t End, uint8_t Line, uint8_t char_width, const uint8_t *font)
+// 7x8 text, 'font' is gFontSmall or gFontSmallBold
+static void PrintSmall(const char *p, uint8_t *pFb, const uint8_t (*font)[6])
 {
-    const size_t Length = strlen(pString);
-    const unsigned int char_spacing = char_width + 1;
-
-    if (End > Start) {
-        Start += (((End - Start) - Length * char_spacing) + 1) / 2;
-    }
-
-    UI_PrintStringBuffer(pString, gFrameBuffer[Line] + Start, char_width, font);
+	for (; *p; p++, pFb += 7)
+	{
+		const unsigned int index = (uint8_t)*p - ' ' - 1u;
+		if (index < ARRAY_SIZE(gFontSmall))
+			memcpy(pFb + 1, font[index], 6);
+	}
 }
 
-
-void UI_PrintStringSmallNormal(const char *pString, uint8_t Start, uint8_t End, uint8_t Line)
+static void PrintSmallLine(const char *pString, uint8_t Start, uint8_t End, uint8_t Line, const uint8_t (*font)[6])
 {
-    UI_PrintStringSmall(pString, Start, End, Line, ARRAY_SIZE(gFontSmall[0]), (const uint8_t *)gFontSmall);
+	if (End > Start)
+		Start += (((End - Start) - (strlen(pString) * 7)) + 1) / 2;
+
+	PrintSmall(pString, gFrameBuffer[Line] + Start, font);
 }
 
-void UI_PrintStringSmallBold(const char *pString, uint8_t Start, uint8_t End, uint8_t Line)
+void UI_PrintStringSmall(const char *pString, uint8_t Start, uint8_t End, uint8_t Line)
 {
+	PrintSmallLine(pString, Start, End, Line, gFontSmall);
+}
+
 #ifdef ENABLE_SMALL_BOLD
-    const uint8_t *font = (uint8_t *)gFontSmallBold;
-    const uint8_t char_width = ARRAY_SIZE(gFontSmallBold[0]);
-#else
-    const uint8_t *font = (uint8_t *)gFontSmall;
-    const uint8_t char_width = ARRAY_SIZE(gFontSmall[0]);
+	void UI_PrintStringSmallBold(const char *pString, uint8_t Start, uint8_t End, uint8_t Line)
+	{
+		PrintSmallLine(pString, Start, End, Line, gFontSmallBold);
+	}
 #endif
 
-    UI_PrintStringSmall(pString, Start, End, Line, char_width, font);
-}
-
-void UI_PrintStringSmallBufferNormal(const char *pString, uint8_t * buffer)
+void UI_PrintStringSmallBuffer(const char *pString, uint8_t *buffer)
 {
-    UI_PrintStringBuffer(pString, buffer, ARRAY_SIZE(gFontSmall[0]), (uint8_t *)gFontSmall);
-}
-
-void UI_PrintStringSmallBufferBold(const char *pString, uint8_t * buffer)
-{
-#ifdef ENABLE_SMALL_BOLD
-    const uint8_t *font = (uint8_t *)gFontSmallBold;
-    const uint8_t char_width = ARRAY_SIZE(gFontSmallBold[0]);
-#else
-    const uint8_t *font = (uint8_t *)gFontSmall;
-    const uint8_t char_width = ARRAY_SIZE(gFontSmall[0]);
-#endif
-    UI_PrintStringBuffer(pString, buffer, char_width, font);
+	PrintSmall(pString, buffer, gFontSmall);
 }
 
 void UI_DisplayFrequency(const char *string, uint8_t X, uint8_t Y, bool center)
 {
-    const unsigned int char_width  = 13;
-    uint8_t           *pFb0        = gFrameBuffer[Y] + X;
-    uint8_t           *pFb1        = pFb0 + 128;
-    bool               bCanDisplay = false;
+	const unsigned int char_width  = 13;
+	uint8_t           *pFb0        = gFrameBuffer[Y] + X;
+	uint8_t           *pFb1        = pFb0 + 128;
+	bool               bCanDisplay = false;
 
-    uint8_t len = strlen(string);
-    for(int i = 0; i < len; i++) {
-        char c = string[i];
-        if(c=='-') c = '9' + 1;
-        if (bCanDisplay || c != ' ')
-        {
-            bCanDisplay = true;
-            if(c>='0' && c<='9' + 1) {
-                memcpy(pFb0 + 2, gFontBigDigits[c-'0'],                  char_width - 3);
-                memcpy(pFb1 + 2, gFontBigDigits[c-'0'] + char_width - 3, char_width - 3);
-            }
-            else if(c=='.') {
-                *pFb1 = 0x60; pFb0++; pFb1++;
-                *pFb1 = 0x60; pFb0++; pFb1++;
-                *pFb1 = 0x60; pFb0++; pFb1++;
-                continue;
-            }
-
-        }
-        else if (center) {
-            pFb0 -= 6;
-            pFb1 -= 6;
-        }
-        pFb0 += char_width;
-        pFb1 += char_width;
-    }
+	uint8_t len = strlen(string);
+	for(int i = 0; i < len; i++) {
+		char c = string[i];
+		if(c=='-') c = '9' + 1;
+		if (bCanDisplay || c != ' ')
+		{
+			bCanDisplay = true;
+			if(c>='0' && c<='9' + 1) {
+				memcpy(pFb0 + 2, gFontBigDigits[c-'0'],                  char_width - 3);
+				memcpy(pFb1 + 2, gFontBigDigits[c-'0'] + char_width - 3, char_width - 3);
+			}
+			else if(c=='.') {
+				*pFb1 = 0x60; pFb0++; pFb1++;
+				*pFb1 = 0x60; pFb0++; pFb1++;
+				*pFb1 = 0x60; pFb0++; pFb1++;
+				continue;
+			}
+			
+		}
+		else if (center) {
+			pFb0 -= 6;
+			pFb1 -= 6;
+		}
+		pFb0 += char_width;
+		pFb1 += char_width;
+	}
 }
 
-/*
-void UI_DisplayFrequency(const char *string, uint8_t X, uint8_t Y, bool center)
+void UI_DisplayPopup(const char *string) 
 {
-    const unsigned int char_width  = 13;
-    uint8_t           *pFb0        = gFrameBuffer[Y] + X;
-    uint8_t           *pFb1        = pFb0 + 128;
-    bool               bCanDisplay = false;
-
-    if (center) {
-        uint8_t len = 0;
-        for (const char *ptr = string; *ptr; ptr++)
-            if (*ptr != ' ') len++; // Ignores spaces for centering
-
-        X -= (len * char_width) / 2; // Centering adjustment
-        pFb0 = gFrameBuffer[Y] + X;
-        pFb1 = pFb0 + 128;
-    }
-
-    for (; *string; string++) {
-        char c = *string;
-        if (c == '-') c = '9' + 1; // Remap of '-' symbol
-
-        if (bCanDisplay || c != ' ') {
-            bCanDisplay = true;
-            if (c >= '0' && c <= '9' + 1) {
-                memcpy(pFb0 + 2, gFontBigDigits[c - '0'], char_width - 3);
-                memcpy(pFb1 + 2, gFontBigDigits[c - '0'] + char_width - 3, char_width - 3);
-            } else if (c == '.') {
-                memset(pFb1, 0x60, 3); // Replaces the three assignments
-                pFb0 += 3;
-                pFb1 += 3;
-                continue;
-            }
-        }
-        pFb0 += char_width;
-        pFb1 += char_width;
-    }
-}
-*/
-
-void UI_DrawPixelBuffer(uint8_t (*buffer)[128], uint8_t x, uint8_t y, bool black)
-{
-    const uint8_t pattern = 1 << (y % 8);
-    if(black)
-        buffer[y/8][x] |= pattern;
-    else
-        buffer[y/8][x] &= ~pattern;
+	memset(gFrameBuffer, 0, sizeof(gFrameBuffer));
+	UI_PrintString(string, 9, 118, 2, 8);
+	UI_PrintStringSmall("Press EXIT", 9, 118, 6);
 }
 
-static void sort(int16_t *a, int16_t *b)
+// GUI functions
+
+static void PutPixelTo(uint8_t *line, uint8_t y, bool fill)
 {
-    if(*a > *b) {
-        int16_t t = *a;
-        *a = *b;
-        *b = t;
-    }
+	const uint8_t mask = 1u << (y & 7u);
+	line += (y >> 3) * 128;
+	if (fill)
+		*line |= mask;
+	else
+		*line &= ~mask;
 }
 
-#ifdef ENABLE_FEAT_F4HWN
-    /*
-    void UI_DrawLineDottedBuffer(uint8_t (*buffer)[128], int16_t x1, int16_t y1, int16_t x2, int16_t y2, bool black)
-    {
-        if(x2==x1) {
-            sort(&y1, &y2);
-            for(int16_t i = y1; i <= y2; i+=2) {
-                UI_DrawPixelBuffer(buffer, x1, i, black);
-            }
-        } else {
-            const int multipl = 1000;
-            int a = (y2-y1)*multipl / (x2-x1);
-            int b = y1 - a * x1 / multipl;
-
-            sort(&x1, &x2);
-            for(int i = x1; i<= x2; i+=2)
-            {
-                UI_DrawPixelBuffer(buffer, i, i*a/multipl +b, black);
-            }
-        }
-    }
-    */
-
-    void PutPixel(uint8_t x, uint8_t y, bool fill) {
-      UI_DrawPixelBuffer(gFrameBuffer, x, y, fill);
-    }
-
-    void PutPixelStatus(uint8_t x, uint8_t y, bool fill) {
-      UI_DrawPixelBuffer(&gStatusLine, x, y, fill);
-    }
-
-    void GUI_DisplaySmallest(const char *pString, uint8_t x, uint8_t y,
-                                    bool statusbar, bool fill) {
-      uint8_t c;
-      uint8_t pixels;
-      const uint8_t *p = (const uint8_t *)pString;
-
-      while ((c = *p++) && c != '\0') {
-        c -= 0x20;
-        for (int i = 0; i < 3; ++i) {
-          pixels = gFont3x5[c][i];
-          for (int j = 0; j < 6; ++j) {
-            if (pixels & 1) {
-              if (statusbar)
-                PutPixelStatus(x + i, y + j, fill);
-              else
-                PutPixel(x + i, y + j, fill);
-            }
-            pixels >>= 1;
-          }
-        }
-        x += 4;
-      }
-    }
-#endif
-    
-void UI_DrawLineBuffer(uint8_t (*buffer)[128], int16_t x1, int16_t y1, int16_t x2, int16_t y2, bool black)
+void PutPixel(uint8_t x, uint8_t y, bool fill)
 {
-    if(x2==x1) {
-        sort(&y1, &y2);
-        for(int16_t i = y1; i <= y2; i++) {
-            UI_DrawPixelBuffer(buffer, x1, i, black);
-        }
-    } else {
-        const int multipl = 1000;
-        int a = (y2-y1)*multipl / (x2-x1);
-        int b = y1 - a * x1 / multipl;
-
-        sort(&x1, &x2);
-        for(int i = x1; i<= x2; i++)
-        {
-            UI_DrawPixelBuffer(buffer, i, i*a/multipl +b, black);
-        }
-    }
+	PutPixelTo(gFrameBuffer[0] + x, y, fill);
 }
 
-void UI_DrawRectangleBuffer(uint8_t (*buffer)[128], int16_t x1, int16_t y1, int16_t x2, int16_t y2, bool black)
+void UI_DrawDottedLineH(uint8_t x1, uint8_t x2, uint8_t y, uint8_t dotSpacing)
 {
-    UI_DrawLineBuffer(buffer, x1,y1, x1,y2, black);
-    UI_DrawLineBuffer(buffer, x1,y1, x2,y1, black);
-    UI_DrawLineBuffer(buffer, x2,y1, x2,y2, black);
-    UI_DrawLineBuffer(buffer, x1,y2, x2,y2, black);
+	for (; x1 <= x2; x1 += dotSpacing)
+		PutPixel(x1, y, true);
 }
 
-
-void UI_DisplayPopup(const char *string)
+void DrawVLine(int sy, int ey, int nx, bool fill)
 {
-    UI_DisplayClear();
-
-    // for(uint8_t i = 1; i < 5; i++) {
-    //  memset(gFrameBuffer[i]+8, 0x00, 111);
-    // }
-
-    // for(uint8_t x = 10; x < 118; x++) {
-    //  UI_DrawPixelBuffer(x, 10, true);
-    //  UI_DrawPixelBuffer(x, 46-9, true);
-    // }
-
-    // for(uint8_t y = 11; y < 37; y++) {
-    //  UI_DrawPixelBuffer(10, y, true);
-    //  UI_DrawPixelBuffer(117, y, true);
-    // }
-    // DrawRectangle(9,9, 118,38, true);
-    UI_PrintString(string, 9, 118, 2, 8);
-    UI_PrintStringSmallNormal("Press EXIT", 9, 118, 6);
+	for (int i = sy; i <= ey; i++)
+		if (i < 56 && nx < 128)
+			PutPixel(nx, i, fill);
 }
 
-void UI_DisplayClear()
+void GUI_DisplaySmallest(const char *pString, uint8_t x, uint8_t y, bool statusbar, bool fill)
 {
-    memset(gFrameBuffer, 0, sizeof(gFrameBuffer));
+	uint8_t *line = (statusbar ? gStatusLine : gFrameBuffer[0]) + x;
+
+	for (; *pString; pString++, line++)
+	{
+		unsigned int c = (uint8_t)*pString - 0x20u;
+		if (c >= ARRAY_SIZE(gFont3x5))
+			c = '?' - 0x20;   // not printable
+		for (unsigned int i = 0; i < 3; i++, line++)
+			for (unsigned int j = 0; j < 6; j++)
+				if ((gFont3x5[c][i] >> j) & 1u)
+					PutPixelTo(line, y + j, fill);
+	}
+}
+
+// up to 24 pixels of a column at any height: added to the display or inverted
+void UI_DrawColumn(unsigned int x, unsigned int y, uint32_t bits, bool invert)
+{
+	if (x >= LCD_WIDTH)
+		return;
+	bits <<= y & 7u;
+	for (y >>= 3; bits != 0 && y < ARRAY_SIZE(gFrameBuffer); y++, bits >>= 8)
+	{
+		if (invert)
+			gFrameBuffer[y][x] ^= (uint8_t)bits;
+		else
+			gFrameBuffer[y][x] |= (uint8_t)bits;
+	}
+}
+
+// text in the font of the channel names, returns the x after it (x >= LCD_WIDTH: only measure).
+// Digits all take the same width. Bold: the horizontal strokes too are 2 pixels thick
+unsigned int UI_PrintName(const char *s, unsigned int x, unsigned int y, unsigned int gap, bool bold)
+{
+	for (; *s; s++)
+	{
+		const unsigned int index = (uint8_t)*s - '!';
+		const bool         digit = *s >= '0' && *s <= '9';
+		if (index >= 94)
+		{
+			x += 5;
+			continue;
+		}
+		const uint16_t *p = gFontName;
+		unsigned int    w = 0;
+		for (unsigned int i = 0; i <= index; i++)
+		{
+			p += w;
+			w  = (gFontNameWidth[i / 2] >> ((i & 1u) * 4)) & 15u;
+		}
+		const unsigned int cell = digit ? 7 : w;
+		for (unsigned int i = 0; i < w; i++)
+		{
+			unsigned int v = p[i];
+			if (bold)
+			{
+				if (*s == 'g' || *s == 'p' || *s == 'q' || *s == 'y')       // 1 pixel higher
+					v |= (v & 0x0004u) << 1 | (v & 0x0100u) >> 1;
+				else
+				if (digit || (*s >= 'A' && *s <= 'Z') || (*s >= 'a' && *s <= 'z'))
+					v |= (v & 0x0019u) << 1 | (v & 0x0220u) >> 1;
+			}
+			UI_DrawColumn(x + (cell - w) / 2 + i, y, v, false);
+		}
+		x += cell + gap;
+	}
+	return x;
+}
+
+// 5x7 text (digits, capitals, + - . k), returns the x after it (x >= LCD_WIDTH: only measure)
+unsigned int UI_PrintLabel(const char *s, unsigned int x, unsigned int y, bool bold)
+{
+	for (; *s; s++)
+	{
+		unsigned int c = (uint8_t)*s;
+		if (c == ' ')
+		{
+			x += 3;
+			continue;
+		}
+		if (c == '.')
+		{
+			UI_DrawColumn(x,     y, 0x60, false);
+			UI_DrawColumn(x + 1, y, 0x60, false);
+			x += 3;
+			continue;
+		}
+		c = (c >= 'A' && c <= 'Z') ? c - 'A' + 10 : (c == '+') ? 36 : (c == '-') ? 37 : (c == 'k') ? 38 : (c - '0') % 10;
+		for (unsigned int i = 0; i < 5; i++, x++)
+		{
+			UI_DrawColumn(x, y, gFontLabel[c][i], false);
+			if (bold)
+				UI_DrawColumn(x + 1, y, gFontLabel[c][i], false);
+		}
+		x += 1 + bold;
+	}
+	return x;
+}
+
+// the same, ending at 'right'
+void UI_PrintLabelRight(const char *s, unsigned int right, unsigned int y)
+{
+	UI_PrintLabel(s, right + 2 - (UI_PrintLabel(s, LCD_WIDTH, y, false) - LCD_WIDTH), y, false);
 }

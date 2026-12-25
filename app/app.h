@@ -1,5 +1,8 @@
-/* Copyright 2023 Dual Tachyon
+/* Original work Copyright 2023 Dual Tachyon
  * https://github.com/DualTachyon
+ *
+ * Modified work Copyright 2024 kamilsss655
+ * https://github.com/kamilsss655
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,8 +26,11 @@
 #include "frequencies.h"
 #include "radio.h"
 
-void     APP_EndTransmission(void);
-void     APP_StartListening(FUNCTION_Type_t function);
+#ifdef ENABLE_MESSENGER_NOTIFICATION
+#endif
+
+void     APP_EndTransmission(bool playRoger);
+void     APP_StartListening(FUNCTION_Type_t Function);
 uint32_t APP_SetFreqByStepAndLimits(VFO_Info_t *pInfo, int8_t direction, uint32_t lower, uint32_t upper);
 uint32_t APP_SetFrequencyByStep(VFO_Info_t *pInfo, int8_t direction);
 void     APP_Update(void);

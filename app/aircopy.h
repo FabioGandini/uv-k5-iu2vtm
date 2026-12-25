@@ -1,5 +1,8 @@
-/* Copyright 2023 Dual Tachyon
+/* Original work Copyright 2023 Dual Tachyon
  * https://github.com/DualTachyon
+ *
+ * Modified work Copyright 2024 kamilsss655
+ * https://github.com/kamilsss655
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,9 +26,9 @@
 
 enum AIRCOPY_State_t
 {
-    AIRCOPY_READY = 0,
-    AIRCOPY_TRANSFER,
-    AIRCOPY_COMPLETE
+	AIRCOPY_READY = 0,
+	AIRCOPY_TRANSFER,
+	AIRCOPY_COMPLETE
 };
 
 typedef enum AIRCOPY_State_t AIRCOPY_State_t;
@@ -37,10 +40,11 @@ extern uint8_t         gAirCopyIsSendMode;
 
 extern uint16_t        g_FSK_Buffer[36];
 
-bool AIRCOPY_SendMessage(void);
+void AIRCOPY_SendMessage(void);
 void AIRCOPY_StorePacket(void);
 void AIRCOPY_ProcessKeys(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld);
 
 #endif
 
 #endif
+

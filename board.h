@@ -1,5 +1,8 @@
-/* Copyright 2023 Dual Tachyon
+/* Original work Copyright 2023 Dual Tachyon
  * https://github.com/DualTachyon
+ *
+ * Modified work Copyright 2024 kamilsss655
+ * https://github.com/kamilsss655
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,8 +27,16 @@ void     BOARD_FLASH_Init(void);
 void     BOARD_GPIO_Init(void);
 void     BOARD_PORTCON_Init(void);
 void     BOARD_ADC_Init(void);
-void     BOARD_ADC_GetBatteryInfo(uint16_t *pVoltage, uint16_t *pCurrent);
+void     BOARD_ADC_GetBatteryInfo(uint16_t *pVoltage);
 void     BOARD_Init(void);
+void     BOARD_EEPROM_Init(void);
+void     BOARD_EEPROM_LoadCalibration(void);
+uint32_t BOARD_fetchChannelFrequency(const int channel);
+void     BOARD_FactoryReset(bool bIsAll);
+#ifdef ENABLE_SPECTRUM_SHOW_CHANNEL_NAME
+void     BOARD_gMR_LoadChannels();
+int      BOARD_gMR_fetchChannel(const uint32_t freq);
+#endif
 
 #endif
 

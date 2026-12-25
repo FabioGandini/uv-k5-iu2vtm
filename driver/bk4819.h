@@ -1,5 +1,8 @@
-/* Copyright 2023 Dual Tachyon
+/* Original work Copyright 2023 Dual Tachyon
  * https://github.com/DualTachyon
+ *
+ * Modified work Copyright 2024 kamilsss655
+ * https://github.com/kamilsss655
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,80 +20,91 @@
 #ifndef DRIVER_BK4819_h
 #define DRIVER_BK4819_h
 
+#include "globals.h"
 #include <stdbool.h>
 #include <stdint.h>
+#include "radio.h"
 
 #include "driver/bk4819-regs.h"
 
 enum BK4819_AF_Type_t
 {
-    BK4819_AF_MUTE      =  0u,  //
-    BK4819_AF_FM        =  1u,  // FM
-    BK4819_AF_ALAM      =  2u,  //
-    BK4819_AF_BEEP      =  3u,  //
-    BK4819_AF_BASEBAND1 =  4u,  // RAW
-    BK4819_AF_BASEBAND2 =  5u,  // USB
-    BK4819_AF_CTCO      =  6u,  // strange LF audio .. maybe the CTCSS LF line ?
-    BK4819_AF_AM        =  7u,  // AM
-    BK4819_AF_FSKO      =  8u,  // nothing
-    BK4819_AF_UNKNOWN3  =  9u,  // BYP
-    BK4819_AF_UNKNOWN4  = 10u,  // nothing at all
-    BK4819_AF_UNKNOWN5  = 11u,  // distorted
-    BK4819_AF_UNKNOWN6  = 12u,  // distorted
-    BK4819_AF_UNKNOWN7  = 13u,  // interesting
-    BK4819_AF_UNKNOWN8  = 14u,  // interesting
-    BK4819_AF_UNKNOWN9  = 15u   // not a lot
+	BK4819_AF_MUTE      =  0u,  //
+	BK4819_AF_FM        =  1u,  // FM
+	BK4819_AF_ALAM      =  2u,  //
+	BK4819_AF_BEEP      =  3u,  //
+	BK4819_AF_BASEBAND1 =  4u,  // RAW
+	BK4819_AF_BASEBAND2 =  5u,  // USB
+	BK4819_AF_CTCO      =  6u,  // strange LF audio .. maybe the CTCSS LF line ?
+	BK4819_AF_AM        =  7u,  // AM
+	BK4819_AF_FSKO      =  8u,  // nothing
+	BK4819_AF_UNKNOWN3  =  9u,  // BYP
+	BK4819_AF_UNKNOWN4  = 10u,  // nothing at all
+	BK4819_AF_UNKNOWN5  = 11u,  // distorted
+	BK4819_AF_UNKNOWN6  = 12u,  // distorted
+	BK4819_AF_UNKNOWN7  = 13u,  // interesting
+	BK4819_AF_UNKNOWN8  = 14u,  // interesting 
+	BK4819_AF_UNKNOWN9  = 15u   // not a lot
 };
 
 typedef enum BK4819_AF_Type_t BK4819_AF_Type_t;
 
 enum BK4819_FilterBandwidth_t
 {
-    BK4819_FILTER_BW_WIDE = 0,
-    BK4819_FILTER_BW_NARROW,
-    BK4819_FILTER_BW_NARROWER
+	BK4819_FILTER_BW_WIDE = 0U,
+	BK4819_FILTER_BW_NARROW = 1U,
+	BK4819_FILTER_BW_NARROWAVIATION = 2U,
+	BK4819_FILTER_BW_NARROWER = 3U,
+	BK4819_FILTER_BW_NARROWEST = 4U
 };
 
 typedef enum BK4819_FilterBandwidth_t BK4819_FilterBandwidth_t;
 
 enum BK4819_CssScanResult_t
 {
-    BK4819_CSS_RESULT_NOT_FOUND = 0,
-    BK4819_CSS_RESULT_CTCSS,
-    BK4819_CSS_RESULT_CDCSS
+	BK4819_CSS_RESULT_NOT_FOUND = 0,
+	BK4819_CSS_RESULT_CTCSS,
+	BK4819_CSS_RESULT_CDCSS
 };
 
 typedef enum BK4819_CssScanResult_t BK4819_CssScanResult_t;
 
 // radio is asleep, not listening
-extern bool gRxIdleMode;
 
 void     BK4819_Init(void);
 uint16_t BK4819_ReadRegister(BK4819_REGISTER_t Register);
 void     BK4819_WriteRegister(BK4819_REGISTER_t Register, uint16_t Data);
+
+// constant register sequences: 4 bytes each instead of the 12 of a call
+typedef struct {
+	uint16_t reg;
+	uint16_t val;
+} BK4819_RegValue_t;
+void     BK4819_WriteTable(const BK4819_RegValue_t *p, unsigned int n);
 void     BK4819_SetRegValue(RegisterSpec s, uint16_t v);
 void     BK4819_WriteU8(uint8_t Data);
 void     BK4819_WriteU16(uint16_t Data);
 
 void     BK4819_SetAGC(bool enable);
-void     BK4819_InitAGC(bool amModulation);
+void     BK4819_InitAGC(const uint8_t agcType, ModulationMode_t modulation);
 
 void     BK4819_ToggleGpioOut(BK4819_GPIO_PIN_t Pin, bool bSet);
 
 void     BK4819_SetCDCSSCodeWord(uint32_t CodeWord);
 void     BK4819_SetCTCSSFrequency(uint32_t BaudRate);
 void     BK4819_SetTailDetection(const uint32_t freq_10Hz);
-void     BK4819_EnableVox(uint16_t Vox1Threshold, uint16_t Vox0Threshold);
-void     BK4819_SetFilterBandwidth(const BK4819_FilterBandwidth_t Bandwidth, const bool weak_no_different);
+void     BK4819_EnableVox(uint16_t Vox1Threshold, uint16_t Vox0Threshold, uint8_t VoxDelay);
+void     BK4819_SetFilterBandwidth(const BK4819_FilterBandwidth_t Bandwidth, const bool dynamic);
 void     BK4819_SetupPowerAmplifier(const uint8_t bias, const uint32_t frequency);
+void     BK4819_SetDefaultAmplifierSettings();
 void     BK4819_SetFrequency(uint32_t Frequency);
 void     BK4819_SetupSquelch(
-            uint8_t SquelchOpenRSSIThresh,
-            uint8_t SquelchCloseRSSIThresh,
-            uint8_t SquelchOpenNoiseThresh,
-            uint8_t SquelchCloseNoiseThresh,
-            uint8_t SquelchCloseGlitchThresh,
-            uint8_t SquelchOpenGlitchThresh);
+			uint8_t SquelchOpenRSSIThresh,
+			uint8_t SquelchCloseRSSIThresh,
+			uint8_t SquelchOpenNoiseThresh,
+			uint8_t SquelchCloseNoiseThresh,
+			uint8_t SquelchCloseGlitchThresh,
+			uint8_t SquelchOpenGlitchThresh);
 
 void     BK4819_SetAF(BK4819_AF_Type_t AF);
 void     BK4819_RX_TurnOn(void);
@@ -111,12 +125,16 @@ void     BK4819_ExitTxMute(void);
 void     BK4819_Sleep(void);
 void     BK4819_TurnsOffTones_TurnsOnRX(void);
 #ifdef ENABLE_AIRCOPY
-    void     BK4819_SetupAircopy(void);
+	void     BK4819_SetupAircopy(void);
 #endif
 void     BK4819_ResetFSK(void);
+void     BK4819_FskClearFifo(void);
+void     BK4819_FskEnableRx(void);
+void     BK4819_FskEnableTx(void);
 void     BK4819_Idle(void);
 void     BK4819_ExitBypass(void);
-void     BK4819_PrepareTransmit(void);
+void     BK4819_PrepareTransmit(bool muteMic);
+void     BK4819_MuteMic(void);
 void     BK4819_TxOn_Beep(void);
 void     BK4819_ExitSubAu(void);
 
@@ -126,18 +144,17 @@ void     BK4819_EnterDTMF_TX(bool bLocalLoopback);
 void     BK4819_ExitDTMF_TX(bool bKeep);
 void     BK4819_EnableTXLink(void);
 
+int      DTMF_GetCode(char c);
 void     BK4819_PlayDTMF(char Code);
 void     BK4819_PlayDTMFString(const char *pString, bool bDelayFirst, uint16_t FirstCodePersistTime, uint16_t HashCodePersistTime, uint16_t CodePersistTime, uint16_t CodeInternalTime);
 
 void     BK4819_TransmitTone(bool bLocalLoopback, uint32_t Frequency);
 
 void     BK4819_GenTail(uint8_t Tail);
-void     BK4819_PlayCDCSSTail(void);
-void     BK4819_PlayCTCSSTail(void);
+void     BK4819_EnableCDCSS(void);
+void     BK4819_EnableCTCSS(void);
 
 uint16_t BK4819_GetRSSI(void);
-int8_t   BK4819_GetRxGain_dB(void);
-int16_t  BK4819_GetRSSI_dBm(void);
 uint8_t  BK4819_GetGlitchIndicator(void);
 uint8_t  BK4819_GetExNoiceIndicator(void);
 uint16_t BK4819_GetVoiceAmplitudeOut(void);
@@ -161,13 +178,15 @@ uint8_t  BK4819_GetCTCType(void);
 
 void     BK4819_SendFSKData(uint16_t *pData);
 void     BK4819_PrepareFSKReceive(void);
-
+	    
 void     BK4819_PlayRoger(void);
-
+void     BK4819_PlayRogerMDC(void);
+	    
 void     BK4819_Enable_AfDac_DiscMode_TxDsp(void);
-
+	    
 void     BK4819_GetVoxAmp(uint16_t *pResult);
 void     BK4819_SetScrambleFrequencyControlWord(uint32_t Frequency);
 void     BK4819_PlayDTMFEx(bool bLocalLoopback, char Code);
 
 #endif
+

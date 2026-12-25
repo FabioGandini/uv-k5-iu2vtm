@@ -8,7 +8,7 @@
 
 Dialoga con il firmware gemello per la [UV-K1 / UV-K5 V3](https://github.com/FabioGandini/iu2vtm-quansheng-k1-messenger-double-spectrum): stesse schermate, stessi tasti, stessi messaggi.
 
-**[⬇ Scarica](download/iu2vtm-k5v1-display.packed.bin)** · [Caratteristiche](#caratteristiche) · [Schermate](#schermate) · [Messenger](#messenger) · [Spettro](#spettro) · [Installazione](#installazione)
+**[⬇ Scarica](https://github.com/FabioGandini/uv-k5-iu2vtm/releases/latest/download/iu2vtm-k5v1-display.packed.bin)** · [Caratteristiche](#caratteristiche) · [Schermate](#schermate) · [Messenger](#messenger) · [Spettro](#spettro) · [Installazione](#installazione)
 
 > [!WARNING]
 > Firmware sperimentale: lo usi a tuo rischio. Prima di cominciare salva calibrazione e configurazione della radio. Gran parte delle verifiche è fatta in un simulatore, non su molte radio diverse.
@@ -53,7 +53,7 @@ Dialoga con il firmware gemello per la [UV-K1 / UV-K5 V3](https://github.com/Fab
 | `F` `0` | radio FM | `F` `6` | potenza |
 | `F` `1` | copia il canale nel VFO | `F` `7` | lista del canale |
 | `F` `2` | altro VFO | **`F` `8`** | **spettro** |
-| `F` `3` | VFO o memorie | `F` `9` | canale di chiamata |
+| `F` `3` | VFO o memorie | `F` `9` | canale preferito (`1 Call`) |
 | `F` `4` | ricerca di frequenza e tono | `MENU` premuto a lungo | **messenger** |
 
 ## Schermate
@@ -156,15 +156,17 @@ Per le liste dopo la 9: `0` = 10, `*` = 11, `F` = 12, `MENU` = 13, `SU` = 14, `G
 
 | File | Schermo |
 |:--|:--|
-| [`iu2vtm-k5v1-display.packed.bin`](download/iu2vtm-k5v1-display.packed.bin) | **nuovo, caratteri grandi** |
-| [`iu2vtm-k5v1-classic-display.packed.bin`](download/iu2vtm-k5v1-classic-display.packed.bin) | quello precedente, con le stesse funzioni |
+| [`iu2vtm-k5v1-display.packed.bin`](https://github.com/FabioGandini/uv-k5-iu2vtm/releases/latest/download/iu2vtm-k5v1-display.packed.bin) | **nuovo, caratteri grandi** |
+| [`iu2vtm-k5v1-classic-display.packed.bin`](https://github.com/FabioGandini/uv-k5-iu2vtm/releases/latest/download/iu2vtm-k5v1-classic-display.packed.bin) | quello precedente, con le stesse funzioni |
+
+Tutte le versioni sono nelle [Releases](https://github.com/FabioGandini/uv-k5-iu2vtm/releases).
 
 1. Salva calibrazione e configurazione della radio.
 2. Spegni la radio, tieni premuto `PTT` e accendila: è in modalità aggiornamento.
 3. Scrivi il file `.packed.bin` con il solito programma di aggiornamento della UV-K5.
 4. Tieni premuto `MENU` per aprire il messenger, poi `GIÙ` per scrivere il tuo nominativo.
 
-**CHIRP:** usa [il driver di questo firmware](https://github.com/FabioGandini/uv-k5-iu2vtm/tree/k5-display/chirp) (*File → Load Module*), ancora sperimentale. Gli altri driver scrivono la potenza in modo diverso: la radio trasmetterebbe al livello sbagliato.
+**CHIRP:** usa [il driver di questo firmware](https://github.com/FabioGandini/uv-k5-iu2vtm/tree/main/chirp) (*File → Load Module*), ancora sperimentale. Gli altri driver scrivono la potenza in modo diverso: la radio trasmetterebbe al livello sbagliato.
 
 > [!NOTE]
 > Solo per la **UV-K5 V1** (processore DP32G030). Per UV-K1 e UV-K5 V3 c'è [l'altro firmware](https://github.com/FabioGandini/iu2vtm-quansheng-k1-messenger-double-spectrum).
@@ -173,10 +175,8 @@ Per le liste dopo la 9: `0` = 10, `*` = 11, `F` = 12, `MENU` = 13, `SU` = 14, `G
 
 | Ramo | Contenuto |
 |:--|:--|
-| [`k5-display`](https://github.com/FabioGandini/uv-k5-iu2vtm/tree/k5-display) | schermo nuovo (il firmware di questa pagina) |
-| [`k5-slim-funzioni`](https://github.com/FabioGandini/uv-k5-iu2vtm/tree/k5-slim-funzioni) | schermo precedente |
-| [`nunu-unified`](https://github.com/FabioGandini/uv-k5-iu2vtm/tree/nunu-unified) | base NUNU prima della riduzione |
-| [`main`](https://github.com/FabioGandini/uv-k5-iu2vtm/tree/main) | codice F4HWN, non usato da questo firmware |
+| [`main`](https://github.com/FabioGandini/uv-k5-iu2vtm/tree/main) | il firmware di questa pagina |
+| [`k5-slim-funzioni`](https://github.com/FabioGandini/uv-k5-iu2vtm/tree/k5-slim-funzioni) | lo stesso con lo schermo precedente |
 
 Per compilarlo: `make`, con arm-none-eabi-gcc. La pagina precedente è [qui](README.previous.md).
 

@@ -1,5 +1,8 @@
-/* Copyright 2023 Dual Tachyon
+/* Original work Copyright 2023 Dual Tachyon
  * https://github.com/DualTachyon
+ *
+ * Modified work Copyright 2024 kamilsss655
+ * https://github.com/kamilsss655
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,15 +22,15 @@
 
 void FLASH_Init(FLASH_READ_MODE ReadMode)
 {
-    overlay_FLASH_Init(ReadMode);
+	overlay_FLASH_Init(ReadMode);
 }
 
 void FLASH_ConfigureTrimValues(void)
 {
-    overlay_FLASH_ConfigureTrimValues();
+	overlay_FLASH_ConfigureTrimValues();
 }
 
 uint32_t FLASH_ReadNvrWord(uint32_t Address)
 {
-    return overlay_FLASH_ReadNvrWord(Address);
+	return overlay_FLASH_ReadNvrWord(Address);
 }

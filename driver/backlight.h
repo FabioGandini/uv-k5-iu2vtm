@@ -1,5 +1,8 @@
-/* Copyright 2023 Dual Tachyon
+/* Original work Copyright 2023 Dual Tachyon
  * https://github.com/DualTachyon
+ *
+ * Modified work Copyright 2024 kamilsss655
+ * https://github.com/kamilsss655
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,19 +20,11 @@
 #ifndef DRIVER_BACKLIGHT_H
 #define DRIVER_BACKLIGHT_H
 
+#include "globals.h"
 #include <stdint.h>
 #include <stdbool.h>
 
-extern uint16_t gBacklightCountdown_500ms;
 extern uint8_t gBacklightBrightness;
-
-#ifdef ENABLE_FEAT_F4HWN
-    extern const uint8_t value[11];
-#endif
-
-#ifdef ENABLE_FEAT_F4HWN_SLEEP
-    extern uint16_t gSleepModeCountdown_500ms;
-#endif
 
 #ifdef ENABLE_BLMIN_TMP_OFF
 typedef enum {
@@ -44,6 +39,6 @@ void BACKLIGHT_TurnOn();
 void BACKLIGHT_TurnOff();
 bool BACKLIGHT_IsOn();
 void BACKLIGHT_SetBrightness(uint8_t brigtness);
-uint8_t BACKLIGHT_GetBrightness(void);
 
 #endif
+

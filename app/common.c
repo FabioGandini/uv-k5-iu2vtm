@@ -10,7 +10,7 @@ void COMMON_KeypadLockToggle()
 
     if (gScreenToDisplay != DISPLAY_MENU &&
         gCurrentFunction != FUNCTION_TRANSMIT)
-    {   // toggle the keyboad lock
+    {	// toggle the keyboad lock
 
         #ifdef ENABLE_VOICE
             gAnotherVoiceID = gEeprom.KEY_LOCK ? VOICE_ID_UNLOCK : VOICE_ID_LOCK;
@@ -41,6 +41,33 @@ void COMMON_SwitchVFOs()
     gRequestDisplayScreen = DISPLAY_MAIN;
 }
 
+void COMMON_SwitchToVFOMode()
+{
+    gEeprom.ScreenChannel[gEeprom.TX_VFO] = gEeprom.FreqChannel[gEeprom.TX_VFO];
+    #ifdef ENABLE_VOICE
+        gAnotherVoiceID        = VOICE_ID_FREQUENCY_MODE;
+    #endif
+    gRequestSaveVFO     = true;
+    gVfoConfigureMode   = VFO_CONFIGURE_RELOAD;
+    return;
+}
+void COMMON_SwitchToChannelMode()
+{
+    uint8_t Channel = RADIO_FindNextChannel(gEeprom.MrChannel[gEeprom.TX_VFO], 1, false, 0);
+    if (Channel != 0xFF)
+    {	// swap to channel mode
+        gEeprom.ScreenChannel[gEeprom.TX_VFO] = Channel;
+        #ifdef ENABLE_VOICE
+            AUDIO_SetVoiceID(0, VOICE_ID_CHANNEL_MODE);
+            AUDIO_SetDigitVoice(1, Channel + 1);
+            gAnotherVoiceID = (VOICE_ID_t)0xFE;
+        #endif
+        gRequestSaveVFO     = true;
+        gVfoConfigureMode   = VFO_CONFIGURE_RELOAD;
+        return;
+    }
+}
+
 void COMMON_SwitchVFOMode()
 {
 #ifdef ENABLE_NOAA
@@ -50,28 +77,13 @@ void COMMON_SwitchVFOMode()
 #endif
     {
         if (IS_MR_CHANNEL(gTxVfo->CHANNEL_SAVE))
-        {   // swap to frequency mode
-            gEeprom.ScreenChannel[gEeprom.TX_VFO] = gEeprom.FreqChannel[gEeprom.TX_VFO];
-            #ifdef ENABLE_VOICE
-                gAnotherVoiceID        = VOICE_ID_FREQUENCY_MODE;
-            #endif
-            gRequestSaveVFO            = true;
-            gVfoConfigureMode          = VFO_CONFIGURE_RELOAD;
-            return;
+        {	// swap to frequency mode
+            COMMON_SwitchToVFOMode();
         }
-
-        uint8_t Channel = RADIO_FindNextChannel(gEeprom.MrChannel[gEeprom.TX_VFO], 1, false, 0);
-        if (Channel != 0xFF)
-        {   // swap to channel mode
-            gEeprom.ScreenChannel[gEeprom.TX_VFO] = Channel;
-            #ifdef ENABLE_VOICE
-                AUDIO_SetVoiceID(0, VOICE_ID_CHANNEL_MODE);
-                AUDIO_SetDigitVoice(1, Channel + 1);
-                gAnotherVoiceID = (VOICE_ID_t)0xFE;
-            #endif
-            gRequestSaveVFO     = true;
-            gVfoConfigureMode   = VFO_CONFIGURE_RELOAD;
-            return;
+        else
+        {
+            //swap to channel mode
+            COMMON_SwitchToChannelMode();
         }
     }
 }

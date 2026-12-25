@@ -1,5 +1,8 @@
-/* Copyright 2023 Dual Tachyon
+/* Original work Copyright 2023 Dual Tachyon
  * https://github.com/DualTachyon
+ *
+ * Modified work Copyright 2024 kamilsss655
+ * https://github.com/kamilsss655
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,43 +24,51 @@
 #include "driver/i2c.h"
 #include "driver/system.h"
 
+// EEPROM calibration tables start here
+#define EEPROM_WRITE_MAX_ADDR 0x1E00
+
 void EEPROM_ReadBuffer(uint16_t Address, void *pBuffer, uint8_t Size)
 {
-    I2C_Start();
+	I2C_Start();
 
-    I2C_Write(0xA0);
+	I2C_Write(0xA0);
 
-    I2C_Write((Address >> 8) & 0xFF);
-    I2C_Write((Address >> 0) & 0xFF);
+	I2C_Write((Address >> 8) & 0xFF);
+	I2C_Write((Address >> 0) & 0xFF);
 
-    I2C_Start();
+	I2C_Start();
 
-    I2C_Write(0xA1);
+	I2C_Write(0xA1);
 
-    I2C_ReadBuffer(pBuffer, Size);
+	I2C_ReadBuffer(pBuffer, Size);
 
-    I2C_Stop();
+	I2C_Stop();
 }
 
-void EEPROM_WriteBuffer(uint16_t Address, const void *pBuffer)
+/*
+Writes to EEPROM
+Address: EEPROM address
+pBuffer: value
+safe: if set to false will allow overwriting calibration data
+*/
+void EEPROM_WriteBuffer(uint16_t Address, const void *pBuffer, const bool safe)
 {
-    if (pBuffer == NULL || Address >= 0x2000)
-        return;
+	uint8_t buffer[8];
 
+	if (pBuffer == NULL || (safe && Address >= EEPROM_WRITE_MAX_ADDR))
+		return;
 
-    uint8_t buffer[8];
-    EEPROM_ReadBuffer(Address, buffer, 8);
-    if (memcmp(pBuffer, buffer, 8) == 0) {
-        return;
-    }
+	EEPROM_ReadBuffer(Address, buffer, 8);
+	if (memcmp(pBuffer, buffer, 8) == 0)
+		return;  // nothing to write
 
-    I2C_Start();
-    I2C_Write(0xA0);
-    I2C_Write((Address >> 8) & 0xFF);
-    I2C_Write((Address >> 0) & 0xFF);
-    I2C_WriteBuffer(pBuffer, 8);
-    I2C_Stop();
+	I2C_Start();
+	I2C_Write(0xA0);
+	I2C_Write((Address >> 8) & 0xFF);
+	I2C_Write((Address >> 0) & 0xFF);
+	I2C_WriteBuffer(pBuffer, 8);
+	I2C_Stop();
 
-    // give the EEPROM time to burn the data in (apparently takes 5ms)
-    SYSTEM_DelayMs(8);
+	// give the EEPROM time to burn the data in (apparently takes 5ms)
+	SYSTEM_DelayMs(8);
 }

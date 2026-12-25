@@ -1,5 +1,8 @@
-/* Copyright 2023 Dual Tachyon
+/* Original work Copyright 2023 Dual Tachyon
  * https://github.com/DualTachyon
+ *
+ * Modified work Copyright 2024 kamilsss655
+ * https://github.com/kamilsss655
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,14 +25,11 @@
 
 enum BOOT_Mode_t
 {
-    BOOT_MODE_NORMAL = 0,
-    BOOT_MODE_F_LOCK,
-    #ifdef ENABLE_FEAT_F4HWN_RESCUE_OPS
-        BOOT_MODE_RESCUE_OPS,
-    #endif
-    #ifdef ENABLE_AIRCOPY
-        BOOT_MODE_AIRCOPY
-    #endif
+	BOOT_MODE_NORMAL = 0,
+	BOOT_MODE_F_LOCK,
+	#ifdef ENABLE_AIRCOPY
+		BOOT_MODE_AIRCOPY
+	#endif
 };
 
 typedef enum BOOT_Mode_t BOOT_Mode_t;
