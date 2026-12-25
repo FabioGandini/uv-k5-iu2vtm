@@ -48,7 +48,7 @@ void UI_DisplayMSG(void) {
 
 	memset(gFrameBuffer, 0, sizeof(gFrameBuffer));
 
-	UI_PrintStringSmall("Messenger", 1, 127, 0);
+	UI_PrintStringSmall(gMsgEditCallsign ? "Set Callsign" : "Messenger", 1, 127, 0);
 	UI_DrawDottedLineH(2, 26, 3, 2);
 	UI_DrawDottedLineH(100, 126, 3, 2);
 

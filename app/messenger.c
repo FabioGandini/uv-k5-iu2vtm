@@ -31,6 +31,7 @@
 #include "audio.h"
 #include "functions.h"
 #include "frequencies.h"
+#include "driver/eeprom.h"
 #include "driver/system.h"
 #include "app/messenger.h"
 #include "ui/ui.h"
@@ -52,8 +53,9 @@ const uint8_t MAX_MSG_LENGTH = PAYLOAD_LENGTH - 1;
 
 char cMessage[PAYLOAD_LENGTH];
 char lastcMessage[PAYLOAD_LENGTH];
-char rxMessage[4][PAYLOAD_LENGTH + 2];
+char rxMessage[MSG_LINES][PAYLOAD_LENGTH + 2];
 uint8_t gMsgScroll;     // newest messages skipped on the display
+bool    gMsgEditCallsign;   // the T9 line is writing the callsign, not a message
 unsigned char cIndex = 0;
 unsigned char prevKey = 0, prevLetter = 0;
 
@@ -72,6 +74,60 @@ static uint8_t  gMsgRxTimeout_10ms;
 
 // frequency of the packet we have to answer: no reply if the radio has moved meanwhile
 static uint32_t gMsgReplyFrequency;
+
+// a PING heard again within 3 s is the same one: answer once
+static uint16_t gMsgPingDedup_10ms;
+
+// callsign without a number: the PONG goes out twice, in case two radios answer together
+static bool     gMsgPongRepeat;
+
+static bool MSG_IsCallChar(const char c) {
+	return c >= 0x20 && c <= 0x7E;      // the end is 0 or 0xFF (erased)
+}
+
+// "CALLSIGN:" put before the messages, empty if there is no callsign. Returns the length
+static uint8_t MSG_BuildCallPrefix(char *dst) {
+	uint8_t n = 0;
+	while (n < sizeof(gEeprom.CALLSIGN) && MSG_IsCallChar(gEeprom.CALLSIGN[n])) {
+		dst[n] = gEeprom.CALLSIGN[n];
+		n++;
+	}
+	if (n > 0)
+		dst[n++] = ':';
+	dst[n] = 0;
+	return n;
+}
+
+// characters that can be written: callsign and text have to fit in the packet
+static uint8_t MSG_InputMax(void) {
+	char prefix[sizeof(gEeprom.CALLSIGN) + 2];
+	return gMsgEditCallsign ? (uint8_t)sizeof(gEeprom.CALLSIGN) : (uint8_t)(MAX_MSG_LENGTH - MSG_BuildCallPrefix(prefix));
+}
+
+static void MSG_ClearInput(void) {
+	memset(cMessage, 0, sizeof(cMessage));
+	cIndex     = 0;
+	prevKey    = 0;
+	prevLetter = 0;
+}
+
+// callsign editor (hold DOWN), same as the K1
+static void MSG_EnterCallsignEdit(void) {
+	MSG_ClearInput();
+	cIndex = MSG_BuildCallPrefix(cMessage);
+	if (cIndex > 0)
+		cMessage[--cIndex] = 0;     // without the ':'
+	gMsgEditCallsign = true;
+}
+
+static void MSG_ExitCallsignEdit(const bool save) {
+	if (save) {
+		memcpy(gEeprom.CALLSIGN, cMessage, sizeof(gEeprom.CALLSIGN));
+		EEPROM_WriteBuffer(0x1D08, gEeprom.CALLSIGN, true);
+	}
+	gMsgEditCallsign = false;
+	MSG_ClearInput();
+}
 
 // -----------------------------------------------------
 
@@ -189,7 +245,7 @@ void MSG_EnableRX(const bool enable) {
 static void moveUP(void) {
 	gMsgScroll = 0;
 	memmove(rxMessage[0], rxMessage[1], sizeof(rxMessage) - sizeof(rxMessage[0]));
-	memset(rxMessage[3], 0, sizeof(rxMessage[3]));
+	memset(rxMessage[MSG_LINES - 1], 0, sizeof(rxMessage[MSG_LINES - 1]));
 }
 
 void MSG_SendPacket() {
@@ -214,12 +270,9 @@ void MSG_SendPacket() {
 		// display sent message (before encryption)
 		if (dataPacket.data.header < ACK_PACKET) {
 			moveUP();
-			sprintf(rxMessage[3], "> %s", dataPacket.data.payload);
-			memcpy(lastcMessage, dataPacket.data.payload, PAYLOAD_LENGTH);
-			cIndex = 0;
-			prevKey = 0;
-			prevLetter = 0;
-			memset(cMessage, 0, sizeof(cMessage));
+			sprintf(rxMessage[MSG_LINES - 1], "> %s", dataPacket.data.payload);
+			memcpy(lastcMessage, cMessage, PAYLOAD_LENGTH);
+			MSG_ClearInput();
 		}
 
 		#ifdef ENABLE_ENCRYPTION
@@ -360,19 +413,23 @@ void MSG_TimeSlice10ms(void) {
 	}
 	if (MSG_ReplyDue(&gMsgAckCountdown_10ms))
 		MSG_SendAck();
-	if (MSG_ReplyDue(&gMsgPongCountdown_10ms))
+	if (gMsgPingDedup_10ms > 0)
+		gMsgPingDedup_10ms--;
+	if (MSG_ReplyDue(&gMsgPongCountdown_10ms)) {
 		MSG_SendPong();
+		if (gMsgPongRepeat) {
+			gMsgPongRepeat = false;
+			gMsgPongCountdown_10ms = 50 + MSG_Jitter(150);
+		}
+	}
 }
 
 void MSG_Init() {
 	memset(rxMessage, 0, sizeof(rxMessage));
-	memset(cMessage, 0, sizeof(cMessage));
 	memset(lastcMessage, 0, sizeof(lastcMessage));
 	hasNewMessage = 0;
 	msgStatus = READY;
-	prevKey = 0;
-    prevLetter = 0;
-	cIndex = 0;
+	MSG_ExitCallsignEdit(false);
 	#ifdef ENABLE_ENCRYPTION
 		gRecalculateEncKey = true;
 	#endif
@@ -404,14 +461,10 @@ static void MSG_FormatDistance(char *dst, uint8_t dstSize, int16_t rssi_dbm) {
 
 // payload = our callsign (non-empty: the packet is not sent with an empty payload)
 static void MSG_FillCallsignPayload(void) {
-	uint8_t n = 0;
-	for (uint8_t i = 0; i < sizeof(gEeprom.CALLSIGN); i++) {
-		const char c = gEeprom.CALLSIGN[i];
-		if (c < 0x20 || c > 0x7E)
-			break;
-		dataPacket.data.payload[n++] = c;
-	}
-	if (n == 0)
+	const uint8_t n = MSG_BuildCallPrefix((char *)dataPacket.data.payload);
+	if (n > 0)
+		dataPacket.data.payload[n - 1] = 0;     // without the ':'
+	else
 		dataPacket.data.payload[0] = '?';
 }
 
@@ -422,7 +475,7 @@ void MSG_SendPing(void) {
 	dataPacket.data.header = PING_PACKET;
 	MSG_FillCallsignPayload();
 	moveUP();
-	strcpy(rxMessage[3], "PING >");
+	strcpy(rxMessage[MSG_LINES - 1], "PING >");
 	gUpdateDisplay = true;
 	MSG_SendPacket();
 }
@@ -432,6 +485,9 @@ void MSG_SendPong(void) {
 	dataPacket.data.header = PONG_PACKET;
 	MSG_FillCallsignPayload();
 	MSG_SendPacket();
+	moveUP();
+	strcpy(rxMessage[MSG_LINES - 1], RADIO_GetVfoState() == VFO_STATE_NORMAL ? "PONG >" : "PONG X");
+	gUpdateDisplay = true;
 }
 
 void MSG_SendAck() {
@@ -467,24 +523,28 @@ void MSG_HandleReceive(){
 				if (strncmp(rxMessage[i], (char *)dataPacket.data.payload, n) == 0 && rxMessage[i][n] == ' ')
 					return;
 		}
+		else if (gMsgPingDedup_10ms > 0)
+			return;
 		moveUP();
 		if (dataPacket.data.header == PING_PACKET) {
-			snprintf(rxMessage[3], PAYLOAD_LENGTH + 2, "PING< %s", dataPacket.data.payload);
+			gMsgPingDedup_10ms = 300;
+			snprintf(rxMessage[MSG_LINES - 1], PAYLOAD_LENGTH + 2, "PING< %s", dataPacket.data.payload);
 		} else {
 			char ds[8];
 			MSG_FormatDistance(ds, sizeof(ds), gMsgLastRxRssiDbm);
-			snprintf(rxMessage[3], PAYLOAD_LENGTH + 2, "%s %s %d",
+			snprintf(rxMessage[MSG_LINES - 1], PAYLOAD_LENGTH + 2, "%s %s %d",
 			         dataPacket.data.payload, ds, gMsgLastRxRssiDbm);
 		}
 		if (dataPacket.data.header == PING_PACKET) {
 			// reply in a fixed slot taken from the trailing digits of our callsign
 			// (IU2VTM01, IU2VTM02...), the same slots as the K1; random without digits
 			uint8_t id = 0;
-			for (uint8_t i = 0; i < sizeof(gEeprom.CALLSIGN); i++) {
+			for (uint8_t i = 0; i < sizeof(gEeprom.CALLSIGN) && MSG_IsCallChar(gEeprom.CALLSIGN[i]); i++) {
 				const char c = gEeprom.CALLSIGN[i];
 				id = (c >= '0' && c <= '9') ? (uint8_t)(id * 10 + (c - '0')) : 0;
 			}
 			gMsgPongCountdown_10ms = 50 + ((id > 0) ? ((id - 1) % 8) * 70 : MSG_Jitter(250));
+			gMsgPongRepeat         = (id == 0);
 			gMsgReplyFrequency     = gRxVfo->pRX->Frequency;
 		}
 		if (gScreenToDisplay != DISPLAY_MSG)
@@ -495,7 +555,7 @@ void MSG_HandleReceive(){
 	} else {
 		moveUP();
 		if (dataPacket.data.header >= INVALID_PACKET) {
-			snprintf(rxMessage[3], PAYLOAD_LENGTH + 2, "ERROR: INVALID PACKET.");
+			snprintf(rxMessage[MSG_LINES - 1], PAYLOAD_LENGTH + 2, "ERROR: INVALID PACKET.");
 		}
 		else
 		{
@@ -510,7 +570,7 @@ void MSG_HandleReceive(){
 				}
 			#endif
 			dataPacket.data.payload[PAYLOAD_LENGTH - 1] = 0;
-			snprintf(rxMessage[3], PAYLOAD_LENGTH + 2, "< %s", dataPacket.data.payload);
+			snprintf(rxMessage[MSG_LINES - 1], PAYLOAD_LENGTH + 2, "< %s", dataPacket.data.payload);
 			#ifdef ENABLE_MESSENGER_UART
 				UART_printf("SMS<%s\r\n", dataPacket.data.payload);
 			#endif
@@ -553,6 +613,7 @@ static char T9_GetChar(uint8_t key, uint8_t n) {
 }
 
 void insertCharInMessage(uint8_t key) {
+	const uint8_t max = MSG_InputMax();
 	char c;
 	if (key == KEY_0)
 		c = (keyboardType == NUMERIC) ? '0' : ' ';
@@ -564,13 +625,13 @@ void insertCharInMessage(uint8_t key) {
 				cIndex--;
 		} else {
 			prevLetter = 0;
-			if (cIndex >= MAX_MSG_LENGTH)
+			if (cIndex >= max)
 				cIndex--;
 		}
 		c = T9_GetChar(key, prevLetter);
 	}
 	cMessage[cIndex] = c;
-	if (cIndex < MAX_MSG_LENGTH)
+	if (cIndex < max)
 		cIndex++;
 	cMessage[cIndex] = '\0';
 	if (keyboardType == NUMERIC)
@@ -617,20 +678,35 @@ void  MSG_ProcessKeys(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld) {
 				processBackspace();
 				break;
 			case KEY_UP:
-				memcpy(cMessage, lastcMessage, PAYLOAD_LENGTH);
-				cIndex = strlen(cMessage);
+				// back toward the newest messages; there, with nothing written, the
+				// last message sent comes back to be sent again or corrected
+				if (gMsgEditCallsign)
+					break;
+				if (gMsgScroll > 0)
+					gMsgScroll--;
+				else if (cIndex == 0) {
+					memcpy(cMessage, lastcMessage, PAYLOAD_LENGTH);
+					cIndex = strlen(cMessage);
+				}
+				gUpdateDisplay = true;
 				break;
 			case KEY_DOWN:
 				// older messages, when they are not all on the display
-				gMsgScroll++;       // UI_DisplayMSG goes back to 0 after the oldest
+				if (!gMsgEditCallsign)
+					gMsgScroll++;       // UI_DisplayMSG goes back to 0 after the oldest
 				gUpdateDisplay = true;
 				break;
 			case KEY_MENU:
-				// Send message
-				MSG_Send(cMessage);
+				if (gMsgEditCallsign)
+					MSG_ExitCallsignEdit(true);
+				else
+					MSG_Send(cMessage);
 				break;
 			case KEY_EXIT:
-				gRequestDisplayScreen = DISPLAY_MAIN;
+				if (gMsgEditCallsign)
+					MSG_ExitCallsignEdit(false);
+				else
+					gRequestDisplayScreen = DISPLAY_MAIN;
 				break;
 
 			default:
@@ -646,7 +722,12 @@ void  MSG_ProcessKeys(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld) {
 				MSG_Init();
 				break;
 			case KEY_UP:
-				MSG_SendPing();
+				if (!gMsgEditCallsign)
+					MSG_SendPing();
+				break;
+			case KEY_DOWN:
+				if (!gMsgEditCallsign)
+					MSG_EnterCallsignEdit();
 				break;
 			default:
 				AUDIO_PlayBeep(BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL);
@@ -664,13 +745,19 @@ void MSG_ClearPacketBuffer()
 void MSG_Send(const char *cMessage){
 	if (msgStatus != READY)
 		return;     // packet coming in: don't touch the buffer
+	if (cMessage[0] == 0) {     // nothing written: don't send the callsign alone
+		AUDIO_PlayBeep(BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL);
+		return;
+	}
 	MSG_ClearPacketBuffer();
 	dataPacket.data.header = MESSAGE_PACKET;
 	#ifdef ENABLE_ENCRYPTION
 		if (gEeprom.MESSENGER_CONFIG.data.encrypt)
 			dataPacket.data.header = ENCRYPTED_MESSAGE_PACKET;
 	#endif
-	memcpy(dataPacket.data.payload, cMessage, MAX_MSG_LENGTH);    // the last byte stays 0
+	// the callsign before each message, as on the K1. The last byte stays 0
+	const uint8_t n = MSG_BuildCallPrefix((char *)dataPacket.data.payload);
+	strncpy((char *)dataPacket.data.payload + n, cMessage, MAX_MSG_LENGTH - n);
 	MSG_SendPacket();
 }
 
