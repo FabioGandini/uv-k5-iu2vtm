@@ -8,7 +8,7 @@
 
 Dialoga con il firmware gemello per la [UV-K1 / UV-K5 V3](https://github.com/FabioGandini/iu2vtm-quansheng-k1-messenger-double-spectrum): stesse schermate, stessi tasti, stessi messaggi.
 
-**[⬇ Scarica](https://github.com/FabioGandini/uv-k5-iu2vtm/releases/latest/download/iu2vtm-k5v1-display.packed.bin)** · [Caratteristiche](#caratteristiche) · [Schermate](#schermate) · [Messenger](#messenger) · [Spettro](#spettro) · [Installazione](#installazione)
+**[⬇ Scarica](download/iu2vtm-k5v1-display.packed.bin)** · [Caratteristiche](#caratteristiche) · [Schermate](#schermate) · [Messenger](#messenger) · [Spettro](#spettro) · [Installazione](#installazione)
 
 > [!WARNING]
 > Firmware sperimentale: lo usi a tuo rischio. Prima di cominciare salva calibrazione e configurazione della radio. Gran parte delle verifiche è fatta in un simulatore, non su molte radio diverse.
@@ -156,10 +156,8 @@ Per le liste dopo la 9: `0` = 10, `*` = 11, `F` = 12, `MENU` = 13, `SU` = 14, `G
 
 | File | Schermo |
 |:--|:--|
-| [`iu2vtm-k5v1-display.packed.bin`](https://github.com/FabioGandini/uv-k5-iu2vtm/releases/latest/download/iu2vtm-k5v1-display.packed.bin) | **nuovo, caratteri grandi** |
-| [`iu2vtm-k5v1-classic-display.packed.bin`](https://github.com/FabioGandini/uv-k5-iu2vtm/releases/latest/download/iu2vtm-k5v1-classic-display.packed.bin) | quello precedente, con le stesse funzioni |
-
-Tutte le versioni sono nelle [Releases](https://github.com/FabioGandini/uv-k5-iu2vtm/releases).
+| [`iu2vtm-k5v1-display.packed.bin`](download/iu2vtm-k5v1-display.packed.bin) | **nuovo, caratteri grandi** |
+| [`iu2vtm-k5v1-classic-display.packed.bin`](download/iu2vtm-k5v1-classic-display.packed.bin) | quello precedente, con le stesse funzioni |
 
 1. Salva calibrazione e configurazione della radio.
 2. Spegni la radio, tieni premuto `PTT` e accendila: è in modalità aggiornamento.

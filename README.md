@@ -8,7 +8,7 @@
 
 It talks to its twin for the [UV-K1 / UV-K5 V3](https://github.com/FabioGandini/iu2vtm-quansheng-k1-messenger-double-spectrum): same screens, same keys, same messages.
 
-**[⬇ Download](https://github.com/FabioGandini/uv-k5-iu2vtm/releases/latest/download/iu2vtm-k5v1-display.packed.bin)** · [Features](#features) · [Screens](#screens) · [Messenger](#messenger) · [Spectrum](#spectrum) · [Install](#install)
+**[⬇ Download](download/iu2vtm-k5v1-display.packed.bin)** · [Features](#features) · [Screens](#screens) · [Messenger](#messenger) · [Spectrum](#spectrum) · [Install](#install)
 
 > [!WARNING]
 > Experimental firmware, use it at your own risk. Save the calibration and the configuration of the radio before you start. Most checks were made in a simulator, not on many different radios.
@@ -156,10 +156,8 @@ For the lists after the 9th: `0` = 10, `*` = 11, `F` = 12, `MENU` = 13, `UP` = 1
 
 | File | Display |
 |:--|:--|
-| [`iu2vtm-k5v1-display.packed.bin`](https://github.com/FabioGandini/uv-k5-iu2vtm/releases/latest/download/iu2vtm-k5v1-display.packed.bin) | **new, large characters** |
-| [`iu2vtm-k5v1-classic-display.packed.bin`](https://github.com/FabioGandini/uv-k5-iu2vtm/releases/latest/download/iu2vtm-k5v1-classic-display.packed.bin) | the previous one, with the same functions |
-
-All the versions are in the [Releases](https://github.com/FabioGandini/uv-k5-iu2vtm/releases).
+| [`iu2vtm-k5v1-display.packed.bin`](download/iu2vtm-k5v1-display.packed.bin) | **new, large characters** |
+| [`iu2vtm-k5v1-classic-display.packed.bin`](download/iu2vtm-k5v1-classic-display.packed.bin) | the previous one, with the same functions |
 
 1. Save calibration and configuration of the radio.
 2. Switch the radio off, hold `PTT` and switch it on: it is in flash mode.
