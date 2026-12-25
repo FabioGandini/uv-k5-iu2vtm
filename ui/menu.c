@@ -140,8 +140,8 @@ const t_menu_item MenuList[] =
 #endif
 	{"EncKey", MENU_ENC_KEY,       NULL,      0,   SPECIAL, 0},
 	{"MsgEnc", MENU_MSG_ENC,       L_OFF_ON,  1,   BIT(2), A_SAVE},
-	{"MsgRx",  MENU_MSG_RX,        L_OFF_ON,  1,   BIT(0), A_SAVE},
-	{"MsgAck", MENU_MSG_ACK,       L_OFF_ON,  1,   BIT(1), A_SAVE},
+	{"MsgRX",  MENU_MSG_RX,        L_OFF_ON,  1,   BIT(0), A_SAVE},
+	{"MsgACK", MENU_MSG_ACK,       L_OFF_ON,  1,   BIT(1), A_SAVE},
 	// AFSK 1.2K only, like the UV-K1/K10: the other modes do not interoperate with them
 	{"MsgMod", MENU_MSG_MODULATION, "AFSK 1.2K", 0, SPECIAL, 0},
 	{"Sql",    MENU_SQL,           NULL,      9,   EE(SQUELCH_LEVEL), A_CONFIGURE},

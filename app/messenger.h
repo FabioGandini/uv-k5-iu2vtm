@@ -42,8 +42,10 @@ typedef enum KeyboardType {
 
 extern uint16_t gErrorsDuringMSG;
 extern char cMessage[PAYLOAD_LENGTH];
-extern char rxMessage[4][PAYLOAD_LENGTH + 2];
+#define MSG_LINES 8     // messages kept, as on the K1
+extern char rxMessage[MSG_LINES][PAYLOAD_LENGTH + 2];
 extern uint8_t gMsgScroll;
+extern bool gMsgEditCallsign;
 void MSG_SendPing(void);
 void MSG_SendPong(void);
 
