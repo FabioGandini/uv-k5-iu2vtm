@@ -1,320 +1,191 @@
-# Compact version (branch `k5-slim-funzioni`)
-Same functions and EEPROM layout as `nunu-unified`, plus the stock functions that did not fit any more: VOX, alarm, 1750 Hz tone and power on password. About 8.4 KB of flash are still free. (Branch `k5-slim` is the same without the four functions.)
+<p align="right"><b>English</b> · <a href="README.it.md">Italiano</a></p>
 
-* VOX: menu `VOXSen` (OFF, 1-10) and `VOXDel` (0-10), or programmable key `VOX`. `F`+`7` stays on the scan lists.
-* Alarm: programmable key `ALARM`, menu `AlarmT`: `SITE` sounds only on the radio (default), `TONE` also transmits.
-* 1750 Hz: programmable key `1750HZ`, any key stops it. Side key 2 while transmitting works as before.
-* Password: menu `Passwd`, 4 digits, UP or DOWN for OFF. After a wrong password the radio waits 5 seconds: it does not erase the memory after 3 attempts like the stock firmware. A password left in the EEPROM by another firmware is ignored. There is no way around a forgotten one from the keypad: flash the branch `k5-slim` (no password) to use the radio again.
+<p align="center"><img src="images/hero.png" alt="IU2VTM firmware, Quansheng UV-K5 V1" width="100%"></p>
 
-* `ui/menu.c`: the menu is a table. A setting that is an `uint8_t` of `gEeprom` or of the VFO needs one line in `MenuList[]`.
-* `settings.c`: the settings in the EEPROM are a table too, one line for load and save. Only the blocks that changed are written.
-* `globals.h`: the global flags are in one structure, the names are the same as before (macros).
-* `driver/bk4819.c`: `BK4819_WriteTable()` for constant register sequences.
-* `helper/fmt.c` (sprintf), `driver/rt.S` (division) and `helper/crypto.c` (ChaCha20) replace the libraries.
-* The Makefile stops with a message for the stock features that are not included any more (AirCopy, NOAA, voice, DTMF calling...).
+# IU2VTM · Quansheng UV-K5 V1
 
-# Open re-implementation of the Quansheng UV-K5 v2.1.27 firmware
+**Text messages over the air**, a **spectrum that scans the memories** and a **display you can read at arm's length**, together with FM broadcast radio, VOX and encryption in the 60 KB of the first UV-K5.
 
-<img src="images/radio_picture.jpg" width=300 align="right"/>
+It talks to its twin for the [UV-K1 / UV-K5 V3](https://github.com/FabioGandini/iu2vtm-quansheng-k1-messenger-double-spectrum): same screens, same keys, same messages.
 
-This repository is a fork of [kamilsss65's NUNU firmware](https://github.com/kamilsss655/uv-k5-firmware-custom) which in turn is a fork of [Egzumer firmare](https://github.com/egzumer/uv-k5-firmware-custom). 
-
-This fork is primarily oriented towards scanning and improves upon kamilsss655's awesome spectrum channel scan mode. **This firmware is provided as-is, I offer no support and no guarantees of any kind. I made this for myself but hope someone finds it useful. Questions, feedback and PRs are welcome but no promises.**
-
-My changes over [kamilsss65's NUNU firmware](https://github.com/kamilsss655/uv-k5-firmware-custom):
-
-* **15 scanlists instead of the normal 2**. Each channel can only belong to one scanlist but in spectrum channel scan mode you can enable any combination of lists for scanning. In spectrum channel scan mode, press `4` followed by the number of the list (or `0` for 10, `*` for 11, `F` for 12, `M` for 13, `UP` for 14, `DOWN` for 15) to toggle that list on or off. Press `5` followed by the number of the list to disable all other lists and just enable that one. No lists enabled means scan all channels. The currently enabled scanlists are shown in the status line at the top of the display (e.g. `SL  2 456         `).
-
-  When you enable a scanlist, the name of the first channel from it is shown briefly as a reminder of what that list is.
-
-  The scanlist that a channel belongs to is shown to the right of the channel name/frequency in memory mode (does not currently work with `ChDisp` set to `FREQ`) and can be changed by long pressing `5` as usual, or it can be managed via CHIRP (see note below).
-
-  In regular scanning mode you can switch scanlists as before by long pressing `*`.
-
-  To make room for the additional scanlists in the EEPROM, the compander settings are no longer stored in channel memory. 
-
-* **Automatic modulation and bandwidth in spectrum mode**. When the spectrum scan (in either channel or frequency mode) detects a transmission on a known channel, it will automatically switch to the correct modulation and bandwidth configured for that channel. This means you can have channels with different modulations and bandwidths included in the scan and they will be demodulated correctly.
-
-* **Large channel name display in spectrum mode**. The current channel name is shown above the frequency in the spectrum mode so it's easier to see which channel is being received. In spectrum channel scan mode the current channel number is shown in a small font on the left below the number of channels (e.g. `M21`).
-
-  The channel name is shown in bold while receiving and the just received channel name will stay on screen for a second or so after rx ends. When not receiving, the name of the current strongest channel will be shown in normal font. This is to make it easier to see what it was you just heard.
-
-* **Backlight timeout in spectrum mode**. The backlight behaves normally in spectrum mode, ie. it lights up when any button is pressed or a transmission is received and turns off after the normal delay when there is no activity. Press `8` to toggle always-on backlight on or off if you want to see the spectrum more clearly.
-
-* **Messenger and encryption removed** to make more room.
-
-> [!TIP]
-> **NOTE!** You need to use [my fork of the UV-K5 CHIRP driver](https://github.com/ntoivola/uvk5-chirp-driver-nunu/) with this firmware.
-
-[Kamilsss65's NUNU firmware](https://github.com/kamilsss655/uv-k5-firmware-custom), which this is a fork of, has the following additions over [Egzumer firmare](https://github.com/egzumer/uv-k5-firmware-custom):
-
-* `ENABLE_SPECTRUM_CHANNEL_SCAN` this enables spectrum channel scan mode (enter by going into memory mode and press F+5, this allows SUPER fast channel scanning (**4.5x faster than regular scanning**), regular scan of 200 memory channels takes roughly 18 seconds, **spectrum memory scan takes roughly 4 seconds**, if you have less channels stored i.e 50 - the spectrum memory scan will take only **1 second**
-* **NUNU Protocol** - message hopping mesh network functionality which allows to extend the range of infrastructure-less communications via intermediate stations (nodes), more info at [Mesh network](https://github.com/kamilsss655/uv-k5-firmware-custom/wiki/43-%E2%80%90-Mesh-network)
-* `ENABLE_ENCRYPTION` - ChaCha20 256 bit encryption for the messenger, more info at [Encryption](https://github.com/kamilsss655/uv-k5-firmware-custom/wiki/44-%E2%80%90-Encryption#details)
-* Fixed AM AGC so **AM demodulation is crystal clear**, no audible clicks, no need for `AM_FIX`.
-* `RxOff` menu setting offsets the receive frequency by any specified amount in the range of `0-150Mhz` for use with upconverters. Allows to fine tune frequency (in `1kHz` steps) as opposed to other implementations that use hardcoded offsets. (**IMPORTANT: Make sure you set this value to 0 if not using an upconverter, when used for the first time. Otherwise it might load some random offset from EEPROM.**)
-* `ENABLE_SPECTRUM_COPY_VFO` allowing to exit the spectrum and fine tuning screen with PTT button and copy current peak frequency, modulation, step, bandwidth to VFO. Also entering spectrum will carry these settings from VFO (full integration). Now to enter fine tuning screen in spectrum press MENU button. This allows you to save and respond to the frequencies found much faster.
-* `ENABLE_SPECTRUM_SHOW_CHANNEL_NAME` shows channel number and channel name of the peak frequency in spectrum
-* `ENABLE_ADJUSTABLE_RX_GAIN_SETTINGS` keeps the rx gain settings set in spectrum mode after exit (otherwise these are always overwritten to default value), this makes much more sense considering that we have a radio with user adjustable gain so why not use it to adjust to current radio conditions, maximum gain allows to greatly increase reception in scan memory channels mode (in this configuration default gain settings are only set at boot and when exiting AM modulation mode to set it to sane value after am fix)
-* `VOXSen` fixed and improved VOX sensitivity setting from menu. Added `VoxDel` - VOX delay setting allowing to set value to `0` for no VOX delay which might be useful for packet radio enthusiasts (APRS etc.).
-* `SqTone` configurable squelch tail tones and 180* phase shift tail when in CTCSS mode
+**[⬇ Download](download/iu2vtm-k5v1-display.packed.bin)** · [Features](#features) · [Screens](#screens) · [Messenger](#messenger) · [Spectrum](#spectrum) · [Install](#install)
 
 > [!WARNING]
-> By using the firmware provided, users are responsible for ensuring compliance with all local laws and regulations governing the use of such technology. The author of the firmware shall not be held liable for any misuse or unlawful activities conducted by the user. It is the user's sole responsibility to use the firmware in a legal and responsible manner. By proceeding to use the firmware, users agree to abide by all applicable laws and regulations. Please note that this firmware has been created for scientific research purposes only.
-The firmware provided does not come with any form of warranty, express or implied. Users understand that there is a risk that the firmware may potentially brick their radio device. The author of the firmware shall not be held responsible for any damage caused to the user's radio device as a result of using the firmware. By proceeding to use the firmware, users agree to do so at their own risk and understand that the author will not be liable for any adverse consequences that may arise. It is the user's responsibility to proceed with caution and understand the potential risks involved in using the firmware.
+> Experimental firmware, use it at your own risk. Save the calibration and the configuration of the radio before you start. Most checks were made in a simulator, not on many different radios.
 
----
+## Features
 
-## Table of Contents
-* [Videos](#videos)
-* [Main Features](#main-features)
-* [Manual](#manual)
-* [Radio Performance](#radio-performance)
-* [User Customization](#user-customization)
-* [Compiler](#compiler)
-* [Building](#building)
-* [Credits](#credits)
-* [How to contribute](#how-to-contribute)
-* [License](#license)
+### Read it at a glance
 
----
-## Videos:
+- **Two VFOs always on the display**, each with channel number, name, frequency, modulation, power, offset and bandwidth. Nothing is hidden to make room for the large characters.
+- **The VFO that receives turns white on black**: you see at once which of the two is talking.
+- **S-meter in boxes**, full and empty, with a space after S9, plus the value in dBm.
+- **A mark on the last VFO received**, so you know where to answer even after the station has finished.
+- On transmission the same bar shows the **microphone level**.
 
-Video showing FM reception in spectrum channel mode:
+### Text messages, without a network
 
-https://github.com/kamilsss655/uv-k5-firmware-custom/assets/8842065/a30c1031-a4c9-4021-8c44-c7532e354d27
+- **Messenger from radio to radio** in AFSK 1200, with delivery receipt and your callsign put before each message.
+- **Ping**: it asks who is in range; each radio answers in its turn with callsign, dBm and an estimate of the distance.
+- **ChaCha20 encryption, 256 bit**, for the services where it is allowed.
+- It listens in the background: a tone and an envelope at the top tell you that a message has arrived.
 
-Video showing AM reception in spectrum channel mode:
+### Find who is on the air
 
-https://github.com/kamilsss655/uv-k5-firmware-custom/assets/8842065/638a9985-b808-4cbf-9b98-628df64dba46
+- **Spectrum on the band and on the memories.** On the memories it is a very fast scanner: it stops on the active channel, with its name, modulation and bandwidth.
+- **15 scan lists**: repeaters, simplex, marine, airband… Turn on only those you need.
+- **From the spectrum to the VFO** with the `PTT`: the signal you found is ready to be answered.
+- **Frequency and tone finder** on `F`+`4`, and normal scan between two frequencies.
+- **RX gain** set in the spectrum also stays when you leave it.
 
-Video showing FM reception in spectrum channel mode:
+### For everyday use
 
-https://github.com/kamilsss655/uv-k5-firmware-custom/assets/8842065/a106f5cb-8794-4149-9cbb-2f672c0c5b39
+- **FM, AM and USB** reception; CTCSS and DCS; three power levels.
+- **FM broadcast radio** with the station memories.
+- **VOX** with sensitivity and delay, **1750 Hz** tone, **alarm** (only on the radio or also on the air), **power-on password**.
+- **RX offset** (`RxOffs`) to read the right frequency with an upconverter.
+- **Side keys**: you choose what they do, with a short and a long press.
 
-Video showing AM reception in VFO mode:
+### The `F` key
 
-[![Video showing AM reception in VFO mode](https://img.youtube.com/vi/GOZYdKd8wng/0.jpg)](https://www.youtube.com/shorts/GOZYdKd8wng)
+| Keys | Function | Keys | Function |
+|:--|:--|:--|:--|
+| `F` `0` | FM broadcast radio | `F` `6` | power |
+| `F` `1` | copy the channel to the VFO | `F` `7` | scan list of the channel |
+| `F` `2` | other VFO | **`F` `8`** | **spectrum** |
+| `F` `3` | VFO or memories | `F` `9` | call channel |
+| `F` `4` | frequency and tone finder | `MENU` held | **messenger** |
 
-Video showing SSB reception with a CB antenna mounted on the roof of a car:
+## Screens
 
-https://github.com/kamilsss655/uv-k5-firmware-custom/assets/8842065/d0e931ba-90ca-4644-b48e-4aace1d1842c
+Captured from the firmware itself, with the proportions of the real LCD (its dots are taller than wide).
 
-Video of the NUNU Protocol enabling message hopping (available in v.21.0):
+<table>
+<tr>
+<td align="center" valign="top" width="33%"><img src="images/screen-idle.png" width="270" alt="Waiting"><br><b>Waiting</b><br>Channel, name, frequency of both VFOs</td>
+<td align="center" valign="top" width="33%"><img src="images/screen-rxA.png" width="270" alt="Receiving on A"><br><b>Receiving on A</b><br>White on black, S-meter and dBm in the middle</td>
+<td align="center" valign="top" width="33%"><img src="images/screen-rxB.png" width="270" alt="Receiving on B"><br><b>Receiving on B</b><br>The line under the 2: the PTT would answer there</td>
+</tr>
+<tr>
+<td align="center" valign="top" width="33%"><img src="images/screen-after.png" width="270" alt="B has just finished"><br><b>B has just finished</b><br>The <code>&gt;</code> marks the last VFO received</td>
+<td align="center" valign="top" width="33%"><img src="images/screen-tx.png" width="270" alt="Transmitting"><br><b>Transmitting</b><br>TX frequency and microphone level</td>
+<td align="center" valign="top" width="33%"><img src="images/screen-vfo.png" width="270" alt="VFO mode"><br><b>VFO mode</b><br>Big digits</td>
+</tr>
+</table>
 
-https://github.com/kamilsss655/uv-k5-firmware-custom/assets/8842065/5392ce36-9308-4a54-a92c-a82474b4b0d5
+### What is what on the display
 
-Video of the NUNU Protocol with 4 radios:
+<p align="center"><img src="images/display-map.png" width="720" alt="Map of the display"></p>
 
-https://github.com/kamilsss655/uv-k5-firmware-custom/assets/8842065/078dca54-b9aa-4930-bf19-0529c1c1791b
+| No. | Meaning |
+|:--|:--|
+| 1 | Channel, in a **black box**: the main VFO. `F6` = VFO mode, band 6 |
+| 2 | Modulation (`CT` / `DC` when there is a tone), power, offset direction. Power: `L`, `M`, `H` |
+| 3 | Squelch and step of the main VFO. While receiving, here there is the S-meter |
+| 4 | The other VFO |
+| 5 | Channel name; on its right the scan list, if any |
+| 6 | Frequency |
+| 7 | Bandwidth |
+| 8 | CTCSS or DCS of the main VFO |
+| 9 | Battery and status |
 
-## Main features:
-* many of OneOfEleven mods:
-   * AM fix, huge improvement in reception quality
-   * long press buttons functions replicating F+ action
-   * fast scanning
-   * channel name editing in the menu
-   * channel name + frequency display option
-   * shortcut for scan-list assignment (long press `5 NOAA`)
-   * scan-list toggle (long press `* Scan` while scanning)
-   * configurable button function selectable from menu
-   * battery percentage/voltage on status bar, selectable from menu
-   * longer backlight times
-   * mic bar
-   * RSSI s-meter
-   * more frequency steps
-   * squelch more sensitive
-* fagci spectrum analyzer (**F+5** to turn on)
-* some other mods introduced by egzumer:
-   * SSB demodulation (adopted from fagci)
-   * backlight dimming
-   * battery voltage calibration from menu
-   * better battery percentage calculation, selectable for 1600mAh or 2200mAh
-   * more configurable button functions
-   * long press MENU as another configurable button
-   * better DCS/CTCSS scanning in the menu (`* SCAN` while in RX DCS/CTCSS menu item)
-   * Piotr022 s-meter style
-   * restore initial freq/channel when scanning stopped with EXIT, remember last found transmission with MENU button
-   * reordered and renamed menu entries
-   * LCD interference crash fix
-* joaquimorg messenger
+## Messenger
 
- ## Manual
+<p align="center"><img src="images/k1-k5-link.png" width="100%" alt="UV-K1 ⇄ UV-K5 V1"></p>
 
- Please take a look at the [Wiki](https://github.com/kamilsss655/uv-k5-firmware-custom/wiki) section for instructions, tips and more:
+Short texts between radios on the same frequency, without a network: AFSK 1200 baud. Received by all the radios in range that have `MsgRX` on.
 
-* [Radio operation](https://github.com/kamilsss655/uv-k5-firmware-custom/wiki/10-%E2%80%90-Radio-operation)
+<table>
+<tr>
+<td align="center" valign="top" width="33%"><img src="images/screen-write.png" width="270" alt="Write"><br><b>Write</b><br>Letters as on an old mobile phone</td>
+<td align="center" valign="top" width="33%"><img src="images/screen-chat.png" width="270" alt="Read"><br><b>Read</b><br><code>&lt;</code> received · <code>&gt;</code> sent · <code>+</code> delivered</td>
+<td align="center" valign="top" width="33%"><img src="images/screen-ping.png" width="270" alt="Ping"><br><b>Ping</b><br>Who answers, estimated distance, dBm</td>
+</tr>
+<tr>
+<td align="center" valign="top" width="33%"><img src="images/screen-call.png" width="270" alt="Your callsign"><br><b>Your callsign</b><br>Hold <code>DOWN</code>, write, <code>MENU</code></td>
+<td align="center" valign="top" width="33%"><img src="images/screen-icon.png" width="270" alt="Message waiting"><br><b>Message waiting</b><br>The envelope at the top, until you open the messenger</td>
+</tr>
+</table>
 
-* [Menu](https://github.com/kamilsss655/uv-k5-firmware-custom/wiki/20-%E2%80%90-Menu)
+| Key | In the messenger |
+|:--|:--|
+| `0`–`9` | write |
+| `*` | capitals → small letters → numbers |
+| `F` | delete a character; held: clear everything |
+| `MENU` | send |
+| `UP` / `DOWN` | scroll the messages; `UP` on an empty line brings back the last one you sent |
+| `UP` held | ping |
+| `DOWN` held | write your callsign, saved in the radio |
+| `EXIT` | leave; while writing the callsign: cancel |
 
-* [Button functions](https://github.com/kamilsss655/uv-k5-firmware-custom/wiki/30-%E2%80%90-Button-functions)
+- **Open it:** hold `MENU` on the main screen.
+- **Menu:** `MsgRX` receive, `MsgACK` send the delivery receipt, `MsgEnc` encrypt.
+- **Length:** 29 characters, callsign included: it is put before each message on its own. The last 8 messages stay in memory.
+- **Ping without collisions:** a number at the end of the callsign (`IU*ABC01`, `IU*ABC02`…) gives each radio its own turn to answer.
+- **The distance is only an estimate** made from the signal level: antennas, buildings and hills change it a lot.
 
-* [Spectrum analyzer](https://github.com/kamilsss655/uv-k5-firmware-custom/wiki/40-%E2%80%90-Spectrum-analyzer)
+> [!IMPORTANT]
+> Encryption is generally not allowed on the amateur bands: keep `MsgEnc` off there. Transmit only where your licence lets you.
 
-* [Messenger](https://github.com/kamilsss655/uv-k5-firmware-custom/wiki/42--%E2%80%90-Messenger)
+## Spectrum
 
-* [Mesh network](https://github.com/kamilsss655/uv-k5-firmware-custom/wiki/43-%E2%80%90-Mesh-network)
+`F`+`8`. From VFO mode it shows a piece of band; from a channel it scans **your memories** and shows the name of the one that is active.
 
-* [Encryption](https://github.com/kamilsss655/uv-k5-firmware-custom/wiki/44-%E2%80%90-Encryption)
+<table><tr>
+<td align="center" width="50%"><img src="images/screen-spec.png" width="380" alt="Band"><br><b>Band</b></td>
+<td align="center" width="50%"><img src="images/screen-specch.png" width="380" alt="Memories"><br><b>Memories</b></td>
+</tr></table>
 
-* [FM broadcast radio receiver](https://github.com/kamilsss655/uv-k5-firmware-custom/wiki/50-%E2%80%90--FM-broadcast-radio-receiver)
+| Key | In the spectrum |
+|:--|:--|
+| `PTT` | leave and take the signal found to the VFO |
+| `MENU` | stop on the peak, fine tuning |
+| `UP` / `DOWN` | move along the band |
+| `1` / `7` | step |
+| `3` / `9` | scale of the levels |
+| `*` / `F` | threshold |
+| `4` | band: how many steps. Memories: scan list |
+| `5` | band: type a frequency. Memories: only one list |
+| `0` / `6` | modulation / bandwidth |
+| Side key 1 | ignore that signal |
+| `EXIT` | leave |
 
-* [Flashing the firmware](https://github.com/kamilsss655/uv-k5-firmware-custom/wiki/60-%E2%80%90-Flashing-the-firmware)
+For the lists after the 9th: `0` = 10, `*` = 11, `F` = 12, `MENU` = 13, `UP` = 14, `DOWN` = 15.
 
-* [Differences from egzumer firmware](https://github.com/kamilsss655/uv-k5-firmware-custom/wiki/70-%E2%80%90-Differences-from-egzumer-firmware)
+## Install
 
-* [Tips & Tricks and Known Issues](https://github.com/kamilsss655/uv-k5-firmware-custom/wiki/80-%E2%80%90-Tips-&-Tricks-and-Known-Issues)
+| File | Display |
+|:--|:--|
+| [`iu2vtm-k5v1-display.packed.bin`](download/iu2vtm-k5v1-display.packed.bin) | **new, large characters** |
+| [`iu2vtm-k5v1-classic-display.packed.bin`](download/iu2vtm-k5v1-classic-display.packed.bin) | the previous one, with the same functions |
 
+1. Save calibration and configuration of the radio.
+2. Switch the radio off, hold `PTT` and switch it on: it is in flash mode.
+3. Write the `.packed.bin` file with the usual UV-K5 flashing program.
+4. Hold `MENU` to open the messenger, then hold `DOWN` to write your callsign.
 
-## Radio performance
+**CHIRP:** use [the driver of this firmware](https://github.com/FabioGandini/uv-k5-iu2vtm/tree/k5-display/chirp) (*File → Load Module*), still experimental. Other drivers write the power in a different way: the radio would transmit at the wrong level.
 
-Please note that the Quansheng UV-Kx radios are not professional quality transceivers, their
-performance is strictly limited. The RX front end has no track-tuned band pass filtering
-at all, and so are wide band/wide open to any and all signals over a large frequency range.
+> [!NOTE]
+> For the **UV-K5 V1** (DP32G030 processor) only. For the UV-K1 and UV-K5 V3 there is [the other firmware](https://github.com/FabioGandini/iu2vtm-quansheng-k1-messenger-double-spectrum).
 
-Using the radio in high intensity RF environments will most likely make reception anything but
-easy (AM mode will suffer far more than FM ever will), the receiver simply doesn't have a
-great dynamic range, which results in distorted AM audio with stronger RX'ed signals.
-There is nothing more anyone can do in firmware/software to improve that, once the RX gain
-adjustment I do (AM fix) reaches the hardwares limit, your AM RX audio will be all but
-non-existent (just like Quansheng's firmware).
-On the other hand, FM RX audio will/should be fine.
+## Source code
 
-But, they are nice toys for the price, fun to play with.
+| Branch | Content |
+|:--|:--|
+| [`k5-display`](https://github.com/FabioGandini/uv-k5-iu2vtm/tree/k5-display) | new display (the firmware of this page) |
+| [`k5-slim-funzioni`](https://github.com/FabioGandini/uv-k5-iu2vtm/tree/k5-slim-funzioni) | previous display |
+| [`nunu-unified`](https://github.com/FabioGandini/uv-k5-iu2vtm/tree/nunu-unified) | NUNU base before the size reduction |
+| [`main`](https://github.com/FabioGandini/uv-k5-iu2vtm/tree/main) | F4HWN code, not used by this firmware |
 
-## User customization
-
-You can customize the firmware by enabling/disabling various compile options, this allows
-us to remove certain firmware features in order to make room in the flash for others.
-You'll find the options at the top of "Makefile" ('0' = disable, '1' = enable) ..
-
-```
-ENABLE_CLANG                       := 0     **experimental, builds with clang instead of gcc (LTO will be disabled if you enable this)
-ENABLE_SWD                         := 0       only needed if using CPU's SWD port (debugging/programming)
-ENABLE_OVERLAY                     := 0       cpu FLASH stuff, not needed
-ENABLE_LTO                         := 1     **experimental, reduces size of compiled firmware but might break EEPROM reads (OVERLAY will be disabled if you enable this)
-
-ENABLE_UART                        := 1       without this you can't configure radio via PC !
-ENABLE_AIRCOPY                     := 0       easier to just enter frequency with butts
-ENABLE_FMRADIO                     := 1       WBFM VHF broadcast band receiver
-ENABLE_NOAA                        := 0       everything NOAA (only of any use in the USA)
-ENABLE_VOICE                       := 0       want to hear voices ?
-ENABLE_VOX                         := 1
-ENABLE_ALARM                       := 1       TX alarms
-ENABLE_TX1750                      := 1       side key 1750Hz TX tone (older style repeater access)
-ENABLE_PWRON_PASSWORD              := 1       power-on password stuff
-ENABLE_DTMF_CALLING                := 0       DTMF calling fuctionality, sending calls, receiving calls, group calls, contacts list etc.
-
-ENABLE_BIG_FREQ                    := 1       big font frequencies (like original QS firmware)
-ENABLE_SMALL_BOLD                  := 1       bold channel name/no. (when name + freq channel display mode)
-ENABLE_KEEP_MEM_NAME               := 1       maintain channel name when (re)saving memory channel
-ENABLE_WIDE_RX                     := 1       full 18MHz to 1300MHz RX (though front-end/PA not designed for full range)
-ENABLE_TX_WHEN_AM                  := 0       allow TX (always FM) when RX is set to AM
-ENABLE_F_CAL_MENU                  := 0       enable the radios hidden frequency calibration menu
-ENABLE_SHOW_CHARGE_LEVEL           := 0       show the charge level when the radio is on charge
-ENABLE_REVERSE_BAT_SYMBOL          := 0       mirror the battery symbol on the status bar (+ pole on the right)
-ENABLE_NO_CODE_SCAN_TIMEOUT        := 1       disable 32-sec CTCSS/DCS scan timeout (press exit butt instead of time-out to end scan)
-ENABLE_SQUELCH_MORE_SENSITIVE      := 0       make squelch levels a little bit more sensitive - this has been reported to cause radio freeze in presence of strong signals
-ENABLE_FASTER_CHANNEL_SCAN         := 1       increases the channel scan speed, but the squelch is also made more twitchy
-ENABLE_RSSI_BAR                    := 1       enable a dBm/Sn RSSI bar graph level in place of the little antenna symbols
-ENABLE_AUDIO_BAR                   := 1       experimental, display an audio bar level when TX'ing
-ENABLE_COPY_CHAN_TO_VFO            := 1       copy current channel into the other VFO. Long press `1 BAND` when in channel mode
-ENABLE_SPECTRUM                    := 1       fagci spectrum analyzer, activated with `F` + `5 NOAA`
-ENABLE_REDUCE_LOW_POWER            := 1       makes low power settings even lower (L=0.45W M=3W H=4.7W (f=147Mhz))
-ENABLE_BYP_RAW_DEMODULATORS        := 0       additional BYP (bypass?) and RAW demodulation options, proved not to be very useful, but it is there if you want to experiment
-ENABLE_BLMIN_TMP_OFF               := 0       additional function for configurable buttons that toggles `BLMin` on and off wihout saving it to the EEPROM
-ENABLE_SCAN_RANGES                 := 1       scan range mode for frequency scanning, see wiki for instructions (radio operation -> frequency scanning)
-ENABLE_SPECTRUM_COPY_VFO           := 1       pressing MENU in spectrum mode will exit and copy current peak frequency, bw, step, modulation to current VFO, also entering spectrum will carry these settings from VFO (full integration)
-ENABLE_SPECTRUM_SHOW_CHANNEL_NAME  := 1       shows channel number and channel name of the peak frequency in spectrum
-ENABLE_ADJUSTABLE_RX_GAIN_SETTINGS := 1       keeps the rx gain settings set in spectrum mode after exit (otherwise these are always overwritten to default value), this makes much more sense considering that we have a radio with user adjustable gain so why not use it to adjust to current radio conditions, maximum gain allows to greatly increase reception in scan memory channels mode (in this configuration default gain settings are only set at boot and when exiting AM modulation mode to set it to sane value after am fix)
-ENABLE_SPECTRUM_CHANNEL_SCAN       := 1       this enables spectrum channel scan mode (enter by going into memory mode and press F+5, this allows SUPER fast channel scanning (4.5x faster than regular scanning), regular scan of 200 memory channels takes roughly 18 seconds, spectrum memory scan takes roughly 4 seconds, if you have less channels stored i.e 50 - the spectrum memory scan will take only **1 second**
-ENABLE_MESSENGER                   := 1       enable messenger
-ENABLE_MESSENGER_FSK_MUTE          := 1       mutes speaker once it detects fsk sync word (might cause unintentional mutes during ctcss rx)
-ENABLE_MESSENGER_NOTIFICATION      := 1       enable messenger delivery notification
-ENABLE_MESSENGER_UART              := 0       enable sending messages via serial with SMS:content command (unreliable)
-ENABLE_ENCRYPTION                  := 1       enable ChaCha20 256 bit encryption for messenger
-```
-
-
-## Compiler
-
-arm-none-eabi GCC version 10.3.1 is recommended, which is the current version on Ubuntu 22.04.03 LTS.
-Other versions may generate a flash file that is too big.
-You can get an appropriate version from: https://developer.arm.com/downloads/-/gnu-rm
-
-clang may be used but isn't fully supported. Resulting binaries may also be bigger.
-You can get it from: https://releases.llvm.org/download.html
-
-## Building
-
-If you have docker installed you can use [compile-with-docker.bat](./compile-with-docker.bat) (Windows) or [compile-with-docker.sh](./compile-with-docker.sh) (Linux/Mac), the output files are created in `compiled-firmware` folder. This method gives significantly smaller binaries, I've seen differences up to 1kb, so it can fit more functionalities this way. The challenge can be (or not) installing docker itself.
-
-
-1. To compile:
-```
-make docker
-```
-2. To compile and flash:
-```
-make run
-```
+To build it: `make`, with arm-none-eabi-gcc. The previous page is [here](README.previous.md).
 
 ## Credits
 
-Many thanks to various people on Telegram for putting up with me during this effort and helping:
+This work stands on that of others: [ntoivola](https://github.com/ntoivola) (15 lists and the NUNU base), [DualTachyon](https://github.com/DualTachyon/uv-k5-firmware) (first open firmware), [OneOfEleven](https://github.com/OneOfEleven), [egzumer](https://github.com/egzumer/uv-k5-firmware-custom), [fagci](https://github.com/fagci) (spectrum), [joaquimorg](https://github.com/joaquimorg) and [kamilsss655](https://github.com/kamilsss655/uv-k5-firmware-custom) (messenger, encryption, memory spectrum).
 
-* [OneOfEleven](https://github.com/OneOfEleven)
-* [DualTachyon](https://github.com/DualTachyon)
-* [Egzumer](https://github.com/egzumer)
-* [Joaquimorg](https://github.com/joaquimorg)
-* [Mikhail](https://github.com/fagci)
-* [Andrej](https://github.com/Tunas1337)
-* [Manuel](https://github.com/manujedi)
-* @wagner
-* @Lohtse Shar
-* @Davide
-* @Ismo OH2FTG
-* @d1ced95
-* [@Matoz](https://github.com/spm81)
-* and others I forget
+Special thanks to **[Gogu-Qs / GOGUFW](https://github.com/Gogu-Qs/GOGUFW-UV-K1-Messenger)**: the way the messenger listens in the background and waits for a free channel was informed by his work on the UV-K1, and his Messenger and multi-radio *Range Check*, published earlier, were a reference for the ping, which came to this firmware from its UV-K1 twin.
 
-<a href="https://github.com/kamilsss655/uv-k5-firmware-custom/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=kamilsss655/uv-k5-firmware-custom" />
-</a>
+Licence: [Apache 2.0](LICENSE). The code of this fork was written with the help of Claude (Anthropic).
 
-## How to contribute
-
-Thank you for your interest in contributing to this project! Here are some of the many ways in which you can help:
-
-* Report bugs
-* Suggest improvements
-* Audit the source code
-* Submit PRs to fix bugs or implement features
-* Test new releases and updates
-* Record videos and post on other platforms
-* Spread the word about this project
-* Write and edit the documentation
-* Donate to the project using the "Sponsor" button
-   
-## License
-
-Original work Copyright 2023 Dual Tachyon
-https://github.com/DualTachyon
-
-Modified work Copyright 2024 kamilsss655
-https://github.com/kamilsss655
-
-Modified work Copyright 2024 ntoivola
-https://github.com/ntoivola
-
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-    http://www.apache.org/licenses/LICENSE-2.0
-
-    Unless required by applicable law or agreed to in writing, software
-    distributed under the License is distributed on an "AS IS" BASIS,
-    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-    See the License for the specific language governing permissions and
-    limitations under the License.
+73 de **IU2VTM**
